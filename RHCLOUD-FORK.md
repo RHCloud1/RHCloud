@@ -30,6 +30,7 @@
 - Rust 依赖都固定在原作者当时的同一 commit，代码没改。
 - 两个内核 zip 的 sha256 与原作者 release 公布的一致；`build-deps` 里的文件校验值见其中的 `SHA256SUMS.txt`。
 - npm、crates.io 上的普通依赖走官方仓库，不另外备份。
+- Tauri 打安装包时会从 tauri-apps 的 release 下载 NSIS 工具（`nsis-3.13.zip`、`nsis_tauri_utils.dll`，版本由 Tauri 决定）。这部分没有改打包配置，仍从 tauri-apps 下载，只在 `build-deps` 里存了一份。万一 tauri-apps 的文件没了：在工作流 `Build installer` 之前加一步，从 `build-deps` 下载这两个文件，放进 `%LOCALAPPDATA%\tauri\NSIS`（zip 解压到该目录，dll 放到 `Plugins\x86-unicode\additional\`），Tauri 发现已存在就不会再下载。
 
 ## 如果把这个项目备份到其他账号或位置
 
