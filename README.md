@@ -110,6 +110,8 @@ pnpm build                                  # 生成安装包
 
 上游的其他工作流都已停用。
 
+相比原项目改了什么、打包依赖放在哪、换位置备份时要改哪些，见 [RHCLOUD-FORK.md](RHCLOUD-FORK.md)。
+
 ## 许可证
 
 [GPL-3.0](./LICENSE)，与上游 Clash Verge Rev 相同。感谢 Clash Verge Rev、mihomo 和 Tauri 项目。

@@ -1,0 +1,60 @@
+# RHCloud1 修改说明
+
+本仓库基于 [clash-verge-rev](https://github.com/clash-verge-rev/clash-verge-rev) v2.5.10（GPL-3.0），是 RHCloud 的 Windows 客户端。打包要下载的所有东西都放在 RHCloud1 下面，原作者删库也能照常打包。
+
+## 相比原项目改了什么
+
+**界面和功能**
+- `src/rhcloud/`：全新的界面（登录、首页、节点、设置），登录后自动同步订阅。原版的高级设置全部去掉。
+- 原版前端只改了入口：`src/pages/_routers.tsx`、`src/main.tsx`、`src/pages/_theme.tsx`、`src/index.html` 和中英文语言包。
+- 名称、图标、托盘图标换成 RHCloud；只打 Windows 包（`.github/workflows/rhcloud-windows.yml`，原版其他工作流都已停用）。
+- TUN 服务换成自己改名后的 `RHCloud1/RHCloud-service`，不会和电脑上的官方 Clash Verge 冲突。
+
+**打包依赖（全部改到 RHCloud1）**
+
+| 用途 | 原来 | 现在 | 写在哪 |
+|---|---|---|---|
+| mihomo 内核（正式版） | MetaCubeX/mihomo 最新版 | `RHCloud1/mihomo` release `v1.19.34`（固定版本） | `scripts/prebuild.mjs` 的 `META_VERSION` |
+| mihomo 内核（alpha 版，安装包里也带） | MetaCubeX/mihomo Prerelease-Alpha | `RHCloud1/mihomo` release `alpha-148bb6b` | `scripts/prebuild.mjs` 的 `META_ALPHA_VERSION` |
+| 规则库 country.mmdb、GeoLite2-ASN.mmdb、geosite.dat、geoip.dat | MetaCubeX/meta-rules-dat | `RHCloud1/RHCloud` release `build-deps` | `scripts/prebuild.mjs` |
+| enableLoopback.exe | Kuingsmile/uwp-tool | `RHCloud1/RHCloud` release `build-deps` | `scripts/prebuild.mjs` |
+| NSIS 服务插件 | nsis.sourceforge.io | `RHCloud1/RHCloud` release `build-deps` | `scripts/prebuild.mjs` |
+| TUN 服务程序 | clash-verge-rev/clash-verge-service-ipc | `RHCloud1/RHCloud-service` release `v2.7.7` | `scripts/service-release.mjs` |
+| TUN 服务代码库 | 同上 | `RHCloud1/RHCloud-service` 标签 `rhcloud-2.7.7.1` | `src-tauri/Cargo.toml` + `Cargo.lock` |
+| Rust 依赖 sysproxy | clash-verge-rev/sysproxy-rs | `RHCloud1/sysproxy-rs` | `src-tauri/Cargo.toml` + `Cargo.lock` |
+| Rust 依赖 tauri-plugin-mihomo | clash-verge-rev/tauri-plugin-mihomo | `RHCloud1/tauri-plugin-mihomo` | `src-tauri/Cargo.toml` + `Cargo.lock` |
+| Rust 依赖 tracing-estuary | Tunglies/tracing-estuary | `RHCloud1/tracing-estuary` | `Cargo.toml` + `Cargo.lock` |
+| Rust 依赖 muda | wonfen/muda | `RHCloud1/muda` | `Cargo.toml` + `Cargo.lock` |
+| 自动更新地址（尚未启用） | 原项目 | `RHCloud1/RHCloud` release `updater` | `src-tauri/tauri.conf.json` |
+
+- Rust 依赖都固定在原作者当时的同一 commit，代码没改。
+- 两个内核 zip 的 sha256 与原作者 release 公布的一致；`build-deps` 里的文件校验值见其中的 `SHA256SUMS.txt`。
+- npm、crates.io 上的普通依赖走官方仓库，不另外备份。
+
+## 如果把这个项目备份到其他账号或位置
+
+假设新账号叫 `NEWOWNER`：
+
+1. **复制仓库**：本仓库，以及上表里的 `mihomo`、`RHCloud-service`、`sysproxy-rs`、`tauri-plugin-mihomo`、`tracing-estuary`、`muda`。所有分支和标签都要推，锁定的 commit 必须在某个分支上。
+2. **复制 release 文件**：`RHCloud1/mihomo` 的 `v1.19.34`、`alpha-148bb6b`，`RHCloud1/RHCloud` 的 `build-deps`，`RHCloud1/RHCloud-service` 的 `v2.7.7`。release 不会跟着仓库一起复制，要单独下载再上传。
+3. **改地址**：把下面文件里的 `RHCloud1` 换成 `NEWOWNER`：
+   - `scripts/prebuild.mjs`（内核、规则、插件）
+   - `scripts/service-release.mjs`（TUN 服务程序）
+   - `Cargo.toml`、`src-tauri/Cargo.toml`（Rust 依赖）
+   - `Cargo.lock`（只改 `source = "git+https://github.com/RHCloud1/..."` 这几行的地址，commit 不动）
+   - `src-tauri/tauri.conf.json`（自动更新地址）
+   - `README.md`（下载链接）
+4. **RHCloud-service 那边也要改**，见它自己的 RHCLOUD-FORK.md。
+5. 检查有没有漏改：`git grep -n -i rhcloud1`
+
+客户端连接的面板域名（`src/rhcloud/api.ts`）和仓库位置无关，不用改。
+
+## 升级 mihomo 内核
+
+内核版本写死在 `scripts/prebuild.mjs` 里，不会自动跟随最新版。要升级时：
+
+1. 把原作者的新分支和标签推到 `RHCloud1/mihomo`（不要用 GitHub 页面的 Sync fork）。
+2. 从 MetaCubeX 下载新版 `mihomo-windows-amd64-v2-<版本>.zip`，核对 sha256 后上传到 `RHCloud1/mihomo` 的同名 release（alpha 用 `alpha-<commit>` 作 release 名，目标指向该 commit）。
+3. 修改 `META_VERSION` / `META_ALPHA_VERSION`，提交后打包。
+
+规则库要更新时，下载新文件替换 `build-deps` release 里的同名文件，并更新 `SHA256SUMS.txt`。

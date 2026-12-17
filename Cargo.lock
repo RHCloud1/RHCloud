@@ -1230,7 +1230,7 @@ dependencies = [
 [[package]]
 name = "clash_verge_service_ipc"
 version = "2.7.7"
-source = "git+https://github.com/RHCloud1/RHCloud-service.git?tag=v2.7.7#d5eb59b27bb22e60074a4b9d176f5814b32d7abe"
+source = "git+https://github.com/RHCloud1/RHCloud-service.git?tag=rhcloud-2.7.7.1#04c8d8ce115c1ce1f33a951b79a89ea8c8dfa750"
 dependencies = [
  "anyhow",
  "kode-bridge",
