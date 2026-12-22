@@ -127,7 +127,7 @@ async function updateHashCache(targetPath) {
 const META_ALPHA_VERSION = 'alpha-148bb6b'
 const META_ALPHA_URL_PREFIX = `https://github.com/RHCloud1/mihomo/releases/download/${META_ALPHA_VERSION}`
 
-const META_VERSION = 'v1.19.34'
+const META_VERSION = 'v1.19.35'
 const META_URL_PREFIX = `https://github.com/RHCloud1/mihomo/releases/download`
 
 const META_ALPHA_MAP = {
