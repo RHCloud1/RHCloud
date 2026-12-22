@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: 'Publish a GitHub release v<version> with the installer'
+        description: 'Publish v<version> as a test version (pre-release); mark it stable by hand after testing'
         type: boolean
         default: false
 
@@ -111,5 +111,6 @@ jobs:
           fi
           gh release create "$tag" dist-installer/* \
             --target "$GITHUB_SHA" \
-            --title "RHCloud ${{ steps.installer.outputs.version }}" \
+            --title "RHCloud ${{ steps.installer.outputs.version }} 测试版" \
+            --prerelease \
             --notes "Windows x64 安装包。SHA256 见同名 .sha256 文件。"

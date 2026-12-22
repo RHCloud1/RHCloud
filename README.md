@@ -106,7 +106,8 @@ pnpm build                                  # 生成安装包
 - 发布新版本：
   1. 修改 `package.json` 和 `src-tauri/tauri.conf.json` 里的 `version`。
   2. 推送时在提交信息里加 `[skip ci]`。
-  3. 在 Actions 里手动运行 **RHCloud Windows**，勾选 `release`。它会创建 `v<version>` 的 Release 并上传安装包。
+  3. 在 Actions 里手动运行 **RHCloud Windows**，勾选 `release`。它会创建 `v<version>` 的测试版（Pre-release）并上传安装包。
+  4. 实测没问题后转成稳定版，不用重新构建：`gh release edit v<version> -R RHCloud1/RHCloud --prerelease=false --latest --title "RHCloud <version>"`，并删掉说明开头的"测试版"那段。标着 **Latest** 的就是当前稳定版。
 
 上游的其他工作流都已停用。
 
