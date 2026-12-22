@@ -1,15 +1,24 @@
 use crate::utils::dirs::{self, PathBufExec as _};
 use anyhow::{Context as _, Result, anyhow};
 use clash_verge_logging::{Type, logging};
+use std::ffi::OsString;
 use std::fs;
+use std::io::ErrorKind;
 use std::os::windows::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use windows::Win32::Globalization::{GetACP, GetOEMCP, MULTI_BYTE_TO_WIDE_CHAR_FLAGS, MultiByteToWideChar};
+use winreg::{
+    RegKey,
+    enums::{HKEY_CURRENT_USER, KEY_SET_VALUE},
+};
 
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 const TASK_NAME_USER: &str = "RHCloud";
 const TASK_NAME_ADMIN: &str = "RHCloud (Admin)";
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+/// Also removed by installer.nsi on uninstall; keep both names in step.
+const RUN_VALUE: &str = "RHCloud Auto Launch";
 const TASK_XML_DIR: &str = "tasks";
 const TASK_XML_USER: &str = "rhcloud-task-user.xml";
 const TASK_XML_ADMIN: &str = "rhcloud-task-admin.xml";
@@ -328,6 +337,46 @@ pub fn remove_task(mode: TaskMode) -> Result<()> {
     ))
 }
 
+/// Starts the app at sign-in without Task Scheduler, which many accounts may not register logon tasks with.
+fn write_startup_entry() -> Result<()> {
+    let exe = get_exe_path()?;
+    let mut command = OsString::from("\"");
+    command.push(dunce::simplified(&exe));
+    command.push("\"");
+
+    let (key, _) = RegKey::predef(HKEY_CURRENT_USER)
+        .create_subkey_with_flags(RUN_KEY, KEY_SET_VALUE)
+        .context("failed to open the current user's Run key")?;
+    key.set_value(RUN_VALUE, &command)
+        .context("failed to write the per-user startup entry")
+}
+
+fn remove_startup_entry() -> Result<()> {
+    let removed = RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey_with_flags(RUN_KEY, KEY_SET_VALUE)
+        .and_then(|key| key.delete_value(RUN_VALUE));
+    match removed {
+        Err(err) if err.kind() != ErrorKind::NotFound => {
+            Err(err).context("failed to remove the per-user startup entry")
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Registers the user task, or the per-user startup entry when Windows refuses the task.
+fn enable_for_user() -> Result<()> {
+    let Err(err) = create_task(TaskMode::User) else {
+        return remove_startup_entry();
+    };
+    // An existing task still launches the app; a second entry would start it twice.
+    if is_task_enabled(TaskMode::User)? {
+        return Err(err);
+    }
+    write_startup_entry().with_context(|| format!("{err:#}"))?;
+    logging!(info, Type::Setup, "Using the per-user startup entry: {err:#}");
+    Ok(())
+}
+
 pub async fn set_auto_launch(is_enable: bool, is_admin: bool) -> Result<()> {
     let target = if is_admin { TaskMode::Admin } else { TaskMode::User };
     let other = if is_admin { TaskMode::User } else { TaskMode::Admin };
@@ -343,17 +392,19 @@ pub async fn set_auto_launch(is_enable: bool, is_admin: bool) -> Result<()> {
                 let _ = remove_task(target);
                 return Err(err);
             }
+            remove_startup_entry()?;
         } else {
             if is_task_enabled(other)? {
                 return Err(anyhow!(
                     "admin auto-launch task exists; run the app as administrator to remove it before creating a user task"
                 ));
             }
-            create_task(target)?;
+            enable_for_user()?;
         }
         return Ok(());
     }
 
+    remove_startup_entry()?;
     if is_admin {
         let mut errors = Vec::new();
         if let Err(err) = remove_task(TaskMode::User) {
