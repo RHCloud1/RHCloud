@@ -14,7 +14,7 @@
 
 | 用途 | 原来 | 现在 | 写在哪 |
 |---|---|---|---|
-| mihomo 内核（正式版） | MetaCubeX/mihomo 最新版 | `RHCloud1/mihomo` release `v1.19.34`（固定版本） | `scripts/prebuild.mjs` 的 `META_VERSION` |
+| mihomo 内核（正式版） | MetaCubeX/mihomo 最新版 | `RHCloud1/mihomo` release `v1.19.35`（固定版本） | `scripts/prebuild.mjs` 的 `META_VERSION` |
 | mihomo 内核（alpha 版，安装包里也带） | MetaCubeX/mihomo Prerelease-Alpha | `RHCloud1/mihomo` release `alpha-148bb6b` | `scripts/prebuild.mjs` 的 `META_ALPHA_VERSION` |
 | 规则库 country.mmdb、GeoLite2-ASN.mmdb、geosite.dat、geoip.dat | MetaCubeX/meta-rules-dat | `RHCloud1/RHCloud` release `build-deps` | `scripts/prebuild.mjs` |
 | enableLoopback.exe | Kuingsmile/uwp-tool | `RHCloud1/RHCloud` release `build-deps` | `scripts/prebuild.mjs` |
@@ -37,7 +37,7 @@
 假设新账号叫 `NEWOWNER`：
 
 1. **复制仓库**：本仓库，以及上表里的 `mihomo`、`RHCloud-service`、`sysproxy-rs`、`tauri-plugin-mihomo`、`tracing-estuary`、`muda`。所有分支和标签都要推，锁定的 commit 必须在某个分支上。
-2. **复制 release 文件**：`RHCloud1/mihomo` 的 `v1.19.34`、`alpha-148bb6b`，`RHCloud1/RHCloud` 的 `build-deps`，`RHCloud1/RHCloud-service` 的 `v2.7.7`。release 不会跟着仓库一起复制，要单独下载再上传。
+2. **复制 release 文件**：`RHCloud1/mihomo` 的 `v1.19.35`、`alpha-148bb6b`，`RHCloud1/RHCloud` 的 `build-deps`，`RHCloud1/RHCloud-service` 的 `v2.7.7`。release 不会跟着仓库一起复制，要单独下载再上传。
 3. **改地址**：把下面文件里的 `RHCloud1` 换成 `NEWOWNER`：
    - `scripts/prebuild.mjs`（内核、规则、插件）
    - `scripts/service-release.mjs`（TUN 服务程序）
@@ -59,3 +59,27 @@
 3. 修改 `META_VERSION` / `META_ALPHA_VERSION`，提交后打包。
 
 规则库要更新时，下载新文件替换 `build-deps` release 里的同名文件，并更新 `SHA256SUMS.txt`。
+
+## 和 Clash Verge 新版本的关系
+
+代码基线停在 v2.5.10，没有整体合并 v2.6.0（改动 474 个文件，和我们冲突 29 个，内容大多是我们已经替换掉的界面）。只挑了用得上的修复：
+
+| 修复 | 来源 | 说明 |
+|---|---|---|
+| 节点测速超时自动重测一次 | `3eb6883e` | 原样 |
+| 重复打开软件时不走系统代理去唤起已有窗口 | `a914a173` | 原样 |
+| 订阅下载限制 4 MiB | `884aa246` | 原样 |
+| REALITY `short-id` 像 `1234e123` 时不再被读成数字 | `87d9f959` + `a7981195` | 取最终结果，只改 `help.rs` |
+| 普通 Windows 用户开不了开机自启 | `9c348647` | 自己写的精简版：计划任务创建失败时改写当前用户的启动项（`RHCloud Auto Launch`）；安装器清理部分照搬 |
+
+## 改动记录与回退
+
+出问题时用 `git revert <提交>` 单独回退，再构建；不要用 `reset` / 强推。已知正常的基线：**v1.0.7**（提交 `addab0a9`）。
+
+| 日期 | 提交 | 内容 | 状态 |
+|---|---|---|---|
+| 2026-12-22 | `807fb359` | mihomo 升级到 v1.19.35 | 未构建 |
+| 2026-12-22 | `e91056d7` | 上表的 5 个修复 | 未编译 |
+| 2026-12-22 | `d34578ab` | 1.0.8 界面动效，样式集中在 `src/rhcloud/motion.scss` | 类型检查通过，未在 Windows 上看过 |
+
+三个提交互不依赖，可以单独回退。
