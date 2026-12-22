@@ -1,7 +1,7 @@
 import { ThemeProvider } from '@mui/material'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
-import { useCallback, useEffect } from 'react'
+import { type CSSProperties, useCallback, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useNavigate } from 'react-router'
 
@@ -23,10 +23,12 @@ import {
 } from '@/pages/_layout/hooks'
 import { useEventBus } from '@/services/bus'
 import { handleNoticeMessage } from '@/services/notice-handlers'
+import { useThemeMode } from '@/services/states'
 
 import { FONT_STACK, useRhTokens } from '../theme'
 
 import 'dayjs/locale/zh-cn'
+import '../motion.scss'
 
 dayjs.extend(relativeTime)
 dayjs.locale('zh-cn')
@@ -35,6 +37,7 @@ dayjs.locale('zh-cn')
 export const RhShell = () => {
   const { t } = useTranslation()
   const tokens = useRhTokens()
+  const dark = useThemeMode() !== 'light'
   const { theme } = useCustomTheme()
   const { verge } = useVerge()
   const { switchLanguage } = useI18n()
@@ -77,17 +80,23 @@ export const RhShell = () => {
           if (!['INPUT', 'TEXTAREA'].includes(target.tagName))
             e.preventDefault()
         }}
-        style={{
-          position: 'relative',
-          width: '100vw',
-          height: '100vh',
-          overflow: 'hidden',
-          display: 'flex',
-          flexDirection: 'column',
-          background: tokens.bg,
-          color: tokens.text,
-          fontFamily: FONT_STACK,
-        }}
+        className="rh-surface"
+        style={
+          {
+            // Hovering darkens light surfaces and lightens dark ones.
+            '--rh-hover': dark ? 1.14 : 0.97,
+            '--rh-nav-hover': tokens.text,
+            position: 'relative',
+            width: '100vw',
+            height: '100vh',
+            overflow: 'hidden',
+            display: 'flex',
+            flexDirection: 'column',
+            background: tokens.bg,
+            color: tokens.text,
+            fontFamily: FONT_STACK,
+          } as CSSProperties
+        }
       >
         {decorated === false && <WindowResizeHandles />}
         {decorated === false && (

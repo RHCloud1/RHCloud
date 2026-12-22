@@ -12,6 +12,7 @@ import {
   Card,
   LinkButton,
   PageHeader,
+  Segmented,
   SwitchRow,
 } from '../components/ui'
 import { useCloud } from '../hooks'
@@ -126,48 +127,12 @@ const SettingsPage = () => {
             divider
           />
           <Row title="外观">
-            <div
-              role="group"
-              aria-label="外观"
-              style={{
-                display: 'flex',
-                height: SIZE.control,
-                boxSizing: 'border-box',
-                padding: 3,
-                borderRadius: SIZE.controlRadius,
-                background: t.track,
-              }}
-            >
-              {THEMES.map((theme) => {
-                const active = themeMode === theme.value
-                return (
-                  <button
-                    key={theme.value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => void patch({ theme_mode: theme.value })}
-                    style={{
-                      height: SIZE.control - 6,
-                      minWidth: 72,
-                      padding: '0 12px',
-                      border: 0,
-                      borderRadius: SIZE.controlRadius - 3,
-                      font: 'inherit',
-                      fontSize: 13,
-                      cursor: 'pointer',
-                      fontWeight: active ? 600 : 400,
-                      background: active ? t.surface : 'transparent',
-                      color: active ? t.link : t.text2,
-                      boxShadow: active
-                        ? '0 1px 2px rgba(15,35,60,0.12)'
-                        : 'none',
-                    }}
-                  >
-                    {theme.label}
-                  </button>
-                )
-              })}
-            </div>
+            <Segmented
+              label="外观"
+              options={THEMES}
+              value={themeMode}
+              onChange={(value) => patch({ theme_mode: value })}
+            />
           </Row>
         </Section>
 
@@ -178,6 +143,8 @@ const SettingsPage = () => {
                 <div>
                   服务状态：
                   <span
+                    key={String(runState.serviceUsable)}
+                    className="rh-fade"
                     style={{
                       fontWeight: 600,
                       color: runState.serviceUsable ? t.ok : t.text2,

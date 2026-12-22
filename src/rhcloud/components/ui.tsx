@@ -3,6 +3,7 @@ import {
   type ButtonHTMLAttributes,
   type CSSProperties,
   type ReactNode,
+  useState,
 } from 'react'
 
 import { SIZE, useRhTokens } from '../theme'
@@ -20,6 +21,7 @@ export const Card = ({
   return (
     <section
       aria-label={label}
+      className="rh-surface"
       style={{
         boxSizing: 'border-box',
         padding: SIZE.pad,
@@ -105,6 +107,95 @@ export const SwitchRow = ({
   )
 }
 
+/** Equal-width options with a highlight that slides to the chosen one. */
+export const Segmented = <T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  options: readonly { value: T; label: string }[]
+  value: string | undefined
+  onChange: (value: T) => unknown
+}) => {
+  const t = useRhTokens()
+  // Move at once instead of waiting for the core or the config file to answer.
+  const [pending, setPending] = useState<T | null>(null)
+  const shown = pending ?? value
+  const index = options.findIndex((option) => option.value === shown)
+
+  const choose = async (next: T) => {
+    if (next === shown) return
+    setPending(next)
+    try {
+      await onChange(next)
+    } finally {
+      setPending(null)
+    }
+  }
+
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="rh-surface"
+      style={{
+        position: 'relative',
+        display: 'grid',
+        gridTemplateColumns: `repeat(${options.length}, minmax(72px, 1fr))`,
+        width: 'fit-content',
+        height: SIZE.control,
+        boxSizing: 'border-box',
+        padding: 3,
+        borderRadius: SIZE.controlRadius,
+        background: t.track,
+      }}
+    >
+      {index >= 0 && (
+        <span
+          aria-hidden="true"
+          className="rh-thumb"
+          style={{
+            position: 'absolute',
+            top: 3,
+            bottom: 3,
+            left: 3,
+            width: `calc((100% - 6px) / ${options.length})`,
+            borderRadius: SIZE.controlRadius - 3,
+            background: t.surface,
+            boxShadow: '0 1px 2px rgba(15,35,60,0.12)',
+            transform: `translateX(${index * 100}%)`,
+          }}
+        />
+      )}
+      {options.map((option, i) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-pressed={i === index}
+          className="rh-press"
+          onClick={() => void choose(option.value)}
+          style={{
+            position: 'relative',
+            padding: '0 14px',
+            border: 0,
+            font: 'inherit',
+            fontSize: 14,
+            fontWeight: i === index ? 600 : 400,
+            whiteSpace: 'nowrap',
+            cursor: 'pointer',
+            background: 'transparent',
+            color: i === index ? t.link : t.text2,
+          }}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 type Variant = 'primary' | 'secondary' | 'danger'
 
 export const Button = ({
@@ -135,6 +226,7 @@ export const Button = ({
   return (
     <button
       type="button"
+      className="rh-press"
       disabled={disabled || loading}
       {...rest}
       style={{
@@ -173,6 +265,7 @@ export const LinkButton = ({
   return (
     <button
       type="button"
+      className="rh-link"
       onClick={onClick}
       style={{
         border: 0,

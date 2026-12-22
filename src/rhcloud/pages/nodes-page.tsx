@@ -11,8 +11,9 @@ import {
   resolveMember,
   type InteractableProxyMember,
 } from '@/types/proxy-view'
+import { classifyDelay } from '@/utils/delay'
 
-import { Button, PageHeader } from '../components/ui'
+import { Button, PageHeader, Segmented } from '../components/ui'
 import { PROXY_MODES, useClashMode, useNodeGroups } from '../hooks'
 import { formatLatency, latencyColor, SIZE, useRhTokens } from '../theme'
 
@@ -139,41 +140,13 @@ const NodesPage = () => {
         </div>
       ) : (
         <>
-          <div
-            role="group"
-            aria-label="代理模式"
-            style={{
-              display: 'flex',
-              gap: 8,
-              flexWrap: 'wrap',
-              marginBottom: 14,
-            }}
-          >
-            {PROXY_MODES.map((item) => {
-              const active = mode === item.value
-              return (
-                <button
-                  key={item.value}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setMode(item.value)}
-                  style={{
-                    height: 32,
-                    padding: '0 16px',
-                    borderRadius: 16,
-                    font: 'inherit',
-                    fontSize: 14,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    border: active ? 0 : `1px solid ${t.inputBorder}`,
-                    background: active ? t.primary : t.surface,
-                    color: active ? t.onPrimary : t.neutralChipText,
-                  }}
-                >
-                  {item.label}
-                </button>
-              )
-            })}
+          <div style={{ marginBottom: 14 }}>
+            <Segmented
+              label="代理模式"
+              options={PROXY_MODES}
+              value={mode}
+              onChange={setMode}
+            />
           </div>
 
           <div style={{ fontSize: 13, color: t.text2, marginBottom: 12 }}>
@@ -192,10 +165,12 @@ const NodesPage = () => {
               const name = member.ref.name
               const selected = group?.now === name
               const delay = delays.of(member)
+              const latency = formatLatency(delay)
               return (
                 <button
                   key={`${member.kind}:${name}`}
                   type="button"
+                  className="rh-press rh-node"
                   disabled={!selectable}
                   aria-pressed={selected}
                   onClick={() =>
@@ -226,12 +201,11 @@ const NodesPage = () => {
                     justifyContent: 'space-between',
                     gap: 10,
                     background: t.surface,
-                    border: selected
-                      ? `2px solid ${t.primary}`
-                      : `1px solid ${t.border}`,
+                    border: `1px solid ${selected ? t.primary : t.border}`,
+                    // The second pixel of the outline is a shadow, so selecting moves nothing.
                     boxShadow: selected
-                      ? '0 4px 14px rgba(26,111,214,0.14)'
-                      : 'none',
+                      ? `0 0 0 1px ${t.primary}, 0 4px 14px rgba(26,111,214,0.14)`
+                      : '0 0 0 0 transparent, 0 0 0 transparent',
                   }}
                 >
                   <span
@@ -256,6 +230,7 @@ const NodesPage = () => {
                     </span>
                     {selected && (
                       <svg
+                        className="rh-pop"
                         width="18"
                         height="18"
                         viewBox="0 0 24 24"
@@ -292,13 +267,19 @@ const NodesPage = () => {
                       {memberType(member)}
                     </span>
                     <span
+                      key={latency}
+                      className={
+                        classifyDelay(delay) === 'testing'
+                          ? 'rh-breathe'
+                          : 'rh-fade'
+                      }
                       style={{
                         fontWeight: 600,
                         fontVariantNumeric: 'tabular-nums',
                         color: latencyColor(t, delay),
                       }}
                     >
-                      {formatLatency(delay)}
+                      {latency}
                     </span>
                   </span>
                 </button>

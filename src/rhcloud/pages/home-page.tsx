@@ -1,6 +1,6 @@
 import { useLockFn } from 'ahooks'
 import dayjs from 'dayjs'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { useTrafficData } from '@/hooks/use-traffic-data'
@@ -15,6 +15,7 @@ import {
   Card,
   LinkButton,
   PageHeader,
+  Segmented,
   SwitchRow,
 } from '../components/ui'
 import {
@@ -36,50 +37,14 @@ import {
 } from '../theme'
 
 const ModeSwitch = () => {
-  const t = useRhTokens()
-  const { mode: current, setMode: change } = useClashMode()
-
+  const { mode, setMode } = useClashMode()
   return (
-    <div
-      role="group"
-      aria-label="代理模式"
-      style={{
-        display: 'flex',
-        height: SIZE.control,
-        boxSizing: 'border-box',
-        padding: 3,
-        borderRadius: SIZE.controlRadius,
-        background: t.track,
-      }}
-    >
-      {PROXY_MODES.map((mode) => {
-        const active = current === mode.value
-        return (
-          <button
-            key={mode.value}
-            type="button"
-            aria-pressed={active}
-            onClick={() => change(mode.value)}
-            style={{
-              height: SIZE.control - 6,
-              minWidth: 72,
-              padding: '0 18px',
-              border: 0,
-              borderRadius: SIZE.controlRadius - 3,
-              font: 'inherit',
-              fontSize: 14,
-              fontWeight: active ? 600 : 400,
-              cursor: 'pointer',
-              background: active ? t.surface : 'transparent',
-              color: active ? t.link : t.text2,
-              boxShadow: active ? '0 1px 2px rgba(15,35,60,0.12)' : 'none',
-            }}
-          >
-            {mode.label}
-          </button>
-        )
-      })}
-    </div>
+    <Segmented
+      label="代理模式"
+      options={PROXY_MODES}
+      value={mode}
+      onChange={setMode}
+    />
   )
 }
 
@@ -91,19 +56,35 @@ const ConnectionCard = () => {
   const { current } = useNodeGroups()
   const { sync, syncing } = useCloud()
 
+  const [busy, setBusy] = useState(false)
+  // Counts connections made from this button; each one plays the ring once.
+  const [rings, setRings] = useState(0)
+
   const toggle = useLockFn(async () => {
-    if (connected) {
-      if (tunOn) await setTun(false)
-      if (systemProxyOn) await setSystemProxy(false)
-      return
+    setBusy(true)
+    try {
+      if (connected) {
+        if (tunOn) await setTun(false)
+        if (systemProxyOn) await setSystemProxy(false)
+        return
+      }
+      // Without the RHCloud profile there is nothing to connect through yet.
+      if (!storage.profileUid && !(await sync())) return
+      await setSystemProxy(true)
+      setRings((count) => count + 1)
+    } finally {
+      setBusy(false)
     }
-    // Without the RHCloud profile there is nothing to connect through yet.
-    if (!storage.profileUid && !(await sync())) return
-    await setSystemProxy(true)
   })
 
   const status =
-    syncing && !connected ? '正在同步订阅…' : connected ? '已连接' : '未连接'
+    syncing && !connected
+      ? '正在同步订阅…'
+      : busy
+        ? '请稍候…'
+        : connected
+          ? '已连接'
+          : '未连接'
 
   return (
     <Card
@@ -111,41 +92,73 @@ const ConnectionCard = () => {
       style={{ display: 'flex', flexDirection: 'column', gap: SIZE.gap }}
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: SIZE.pad }}>
-        <button
-          type="button"
-          aria-label={connected ? '断开连接' : '连接'}
-          aria-pressed={connected}
-          onClick={toggle}
-          style={{
-            width: 112,
-            height: 112,
-            flexShrink: 0,
-            border: connected ? 0 : `2px solid ${t.border}`,
-            borderRadius: '50%',
-            cursor: 'pointer',
-            background: connected ? BRAND_GRADIENT : t.track,
-            boxShadow: connected ? '0 10px 28px rgba(43,143,232,0.35)' : 'none',
-            color: connected ? '#FFFFFF' : BRAND_BLUE,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            transition: 'background 0.2s, box-shadow 0.2s',
-          }}
-        >
-          <svg
-            width="44"
-            height="44"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            aria-hidden="true"
+        <div style={{ position: 'relative', flexShrink: 0 }}>
+          {(busy || (connected && rings > 0)) && (
+            <span
+              key={busy ? 'busy' : rings}
+              aria-hidden="true"
+              className={busy ? 'rh-halo-busy' : 'rh-halo'}
+              style={{
+                position: 'absolute',
+                inset: 0,
+                borderRadius: '50%',
+                background: BRAND_BLUE,
+                pointerEvents: 'none',
+              }}
+            />
+          )}
+          <button
+            type="button"
+            className="rh-connect"
+            aria-label={connected ? '断开连接' : '连接'}
+            aria-pressed={connected}
+            aria-busy={busy}
+            onClick={toggle}
+            style={{
+              width: 112,
+              height: 112,
+              position: 'relative',
+              boxSizing: 'border-box',
+              padding: 0,
+              border: `2px solid ${connected ? 'transparent' : t.border}`,
+              borderRadius: '50%',
+              cursor: 'pointer',
+              background: t.track,
+              boxShadow: `0 10px 28px rgba(43,143,232,${connected ? 0.35 : 0})`,
+              color: connected ? '#FFFFFF' : BRAND_BLUE,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
-            <path d="M12 3v8" />
-            <path d="M6.3 6.8a8 8 0 1 0 11.4 0" />
-          </svg>
-        </button>
+            {/* A gradient cannot fade by itself, so it is a layer of its own. */}
+            <span
+              aria-hidden="true"
+              className="rh-connect-fill"
+              style={{
+                position: 'absolute',
+                inset: -2,
+                borderRadius: '50%',
+                background: BRAND_GRADIENT,
+                opacity: connected ? 1 : 0,
+              }}
+            />
+            <svg
+              width="44"
+              height="44"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              aria-hidden="true"
+              style={{ position: 'relative' }}
+            >
+              <path d="M12 3v8" />
+              <path d="M6.3 6.8a8 8 0 1 0 11.4 0" />
+            </svg>
+          </button>
+        </div>
         <div
           style={{
             display: 'flex',
@@ -165,6 +178,7 @@ const ConnectionCard = () => {
             }}
           >
             <span
+              className="rh-surface"
               style={{
                 width: 8,
                 height: 8,
@@ -172,9 +186,13 @@ const ConnectionCard = () => {
                 background: connected ? t.ok : t.inputBorder,
               }}
             />
-            {status}
+            <span key={status} className="rh-fade">
+              {status}
+            </span>
           </div>
           <div
+            key={current?.node ?? ''}
+            className="rh-fade"
             style={{
               fontSize: 20,
               fontWeight: 700,
@@ -349,6 +367,7 @@ const AccountCard = () => {
           }}
         >
           <div
+            className="rh-bar"
             style={{
               width: `${percent}%`,
               height: '100%',
@@ -374,12 +393,20 @@ const AccountCard = () => {
         </div>
       </div>
       {status && status !== 'active' ? (
-        <div role="alert" style={{ fontSize: 13, color: t.bad }}>
+        <div
+          role="alert"
+          className="rh-fade"
+          style={{ fontSize: 13, color: t.bad }}
+        >
           {subscriptionMessage(status)}
         </div>
       ) : (
         error && (
-          <div role="alert" style={{ fontSize: 13, color: t.bad }}>
+          <div
+            role="alert"
+            className="rh-fade"
+            style={{ fontSize: 13, color: t.bad }}
+          >
             同步失败：{error}
           </div>
         )

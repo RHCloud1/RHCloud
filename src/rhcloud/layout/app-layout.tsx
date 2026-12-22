@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react'
-import { Navigate, NavLink, Outlet } from 'react-router'
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 
 import logo from '@/assets/image/rhcloud-logo.png'
 import { useTrafficData } from '@/hooks/use-traffic-data'
@@ -7,11 +7,7 @@ import { useVisibility } from '@/hooks/use-visibility'
 import parseTraffic from '@/utils/parse-traffic'
 import { version } from '@root/package.json'
 
-import {
-  useAutoSync,
-  useGlobalFollowsMain,
-  useMainSelectsNode,
-} from '../hooks'
+import { useAutoSync, useGlobalFollowsMain, useMainSelectsNode } from '../hooks'
 import { hasFreshSession, storage } from '../storage'
 import { renewStaleSession } from '../sync'
 import { useRhTokens } from '../theme'
@@ -32,6 +28,8 @@ const icon = (paths: ReactNode) => (
   </svg>
 )
 
+const NAV_HEIGHT = 44
+const NAV_GAP = 6
 const NAV_ITEMS = [
   {
     to: '/',
@@ -83,6 +81,8 @@ const SpeedRow = ({ label, value }: { label: string; value: number }) => {
 export const AppLayout = () => {
   const t = useRhTokens()
   const visible = useVisibility()
+  const { pathname } = useLocation()
+  const navIndex = NAV_ITEMS.findIndex((item) => item.to === pathname)
   const {
     response: { data: traffic },
   } = useTrafficData({ enabled: visible })
@@ -114,9 +114,10 @@ export const AppLayout = () => {
   if (!hasFreshSession()) return <Navigate to="/login" replace />
 
   return (
-    <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
+    <div className="rh-fade" style={{ display: 'flex', flex: 1, minHeight: 0 }}>
       <nav
         aria-label="主导航"
+        className="rh-surface"
         style={{
           width: 208,
           flexShrink: 0,
@@ -124,7 +125,6 @@ export const AppLayout = () => {
           padding: '20px 14px 18px',
           display: 'flex',
           flexDirection: 'column',
-          gap: 6,
           background: t.side,
           borderRight: `1px solid ${t.border}`,
         }}
@@ -135,7 +135,7 @@ export const AppLayout = () => {
             display: 'flex',
             alignItems: 'center',
             gap: 10,
-            padding: '4px 8px 22px',
+            padding: '4px 8px 28px',
           }}
         >
           <img
@@ -147,29 +147,54 @@ export const AppLayout = () => {
             RHCloud
           </span>
         </div>
-        {NAV_ITEMS.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.to === '/'}
-            style={({ isActive }) => ({
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              height: 44,
-              padding: '0 14px',
-              borderRadius: 10,
-              textDecoration: 'none',
-              fontSize: 15,
-              fontWeight: isActive ? 600 : 500,
-              background: isActive ? t.navActive : 'transparent',
-              color: isActive ? t.navActiveText : t.text2,
-            })}
-          >
-            {item.icon}
-            {item.label}
-          </NavLink>
-        ))}
+        <div
+          style={{
+            position: 'relative',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: NAV_GAP,
+          }}
+        >
+          {navIndex >= 0 && (
+            <span
+              aria-hidden="true"
+              className="rh-thumb"
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: NAV_HEIGHT,
+                borderRadius: 10,
+                background: t.navActive,
+                transform: `translateY(${navIndex * (NAV_HEIGHT + NAV_GAP)}px)`,
+              }}
+            />
+          )}
+          {NAV_ITEMS.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              className={({ isActive }) => (isActive ? '' : 'rh-nav-item')}
+              style={({ isActive }) => ({
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                height: NAV_HEIGHT,
+                padding: '0 14px',
+                textDecoration: 'none',
+                fontSize: 15,
+                fontWeight: isActive ? 600 : 500,
+                color: isActive ? t.navActiveText : t.text2,
+              })}
+            >
+              {item.icon}
+              {item.label}
+            </NavLink>
+          ))}
+        </div>
         <div style={{ flexGrow: 1 }} />
         <div
           style={{
@@ -188,6 +213,9 @@ export const AppLayout = () => {
         </div>
       </nav>
       <main
+        // A new page is a new element: it starts at the top and plays the entrance.
+        key={pathname}
+        className="rh-page"
         style={{
           flex: 1,
           minWidth: 0,

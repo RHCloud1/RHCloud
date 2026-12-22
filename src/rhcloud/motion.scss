@@ -1,0 +1,172 @@
+// Motion for the RHCloud screens. Colors stay in theme.ts; everything here only moves or fades.
+// Nothing loops while the app is idle, so an open window costs no extra CPU.
+:root {
+  --rh-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --rh-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+@keyframes rh-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes rh-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rh-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes rh-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes rh-halo {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.32);
+  }
+}
+
+.rh-page {
+  animation: rh-page-in 0.28s var(--rh-ease);
+}
+
+.rh-fade {
+  animation: rh-fade-in 0.24s ease-out;
+}
+
+.rh-pop {
+  animation: rh-pop-in 0.26s var(--rh-spring);
+}
+
+.rh-breathe {
+  animation: rh-breathe 1.1s ease-in-out infinite;
+}
+
+// Cards and panels cross-fade when the theme changes.
+.rh-surface {
+  transition:
+    background-color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.rh-press {
+  transition:
+    transform 0.18s var(--rh-ease),
+    filter 0.18s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    color 0.2s ease,
+    opacity 0.2s ease;
+
+  &:hover:not(:disabled) {
+    filter: brightness(var(--rh-hover, 0.97));
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
+
+.rh-link {
+  transition: opacity 0.15s ease;
+
+  &:hover {
+    opacity: 0.75;
+  }
+
+  &:active {
+    opacity: 0.55;
+  }
+}
+
+.rh-node:hover:not(:disabled, :active) {
+  transform: translateY(-2px);
+}
+
+.rh-nav-item {
+  transition: color 0.2s ease;
+
+  &:hover {
+    color: var(--rh-nav-hover) !important;
+  }
+}
+
+// The highlight that slides behind the active tab, mode or page.
+.rh-thumb {
+  transition:
+    transform 0.3s var(--rh-ease),
+    background-color 0.25s ease;
+}
+
+.rh-bar {
+  transition:
+    width 0.6s var(--rh-ease),
+    background-color 0.25s ease;
+}
+
+.rh-connect {
+  transition:
+    transform 0.32s var(--rh-spring),
+    box-shadow 0.35s ease,
+    border-color 0.35s ease,
+    background-color 0.35s ease,
+    color 0.35s ease;
+
+  &:hover {
+    transform: scale(1.03);
+  }
+
+  &:active {
+    transform: scale(0.94);
+    transition-duration: 0.12s, 0.35s, 0.35s, 0.35s, 0.35s;
+  }
+}
+
+.rh-connect-fill {
+  transition: opacity 0.35s ease;
+}
+
+.rh-halo {
+  animation: rh-halo 0.9s ease-out both;
+}
+
+.rh-halo-busy {
+  animation: rh-halo 1.3s ease-out infinite;
+}
+
+// Windows: Settings > Accessibility > Visual effects > Animation effects.
+@media (prefers-reduced-motion: reduce) {
+  [class*="rh-"] {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .rh-halo,
+  .rh-halo-busy {
+    display: none;
+  }
+
+  .rh-press:active:not(:disabled),
+  .rh-node:hover:not(:disabled),
+  .rh-connect:hover,
+  .rh-connect:active {
+    transform: none;
+  }
+}

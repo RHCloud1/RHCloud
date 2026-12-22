@@ -74,6 +74,7 @@ const LoginPage = () => {
 
   return (
     <div
+      className="rh-fade"
       style={{ display: 'flex', flex: 1, minHeight: 0, background: t.surface }}
     >
       <div
@@ -113,6 +114,7 @@ const LoginPage = () => {
 
       <form
         onSubmit={onSubmit}
+        className="rh-page"
         style={{
           flex: 1,
           boxSizing: 'border-box',
@@ -195,6 +197,7 @@ const LoginPage = () => {
         {error && (
           <div
             role="alert"
+            className="rh-fade"
             style={{ fontSize: 14, color: t.bad, lineHeight: 1.5 }}
           >
             {error}
