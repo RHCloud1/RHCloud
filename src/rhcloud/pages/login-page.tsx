@@ -1,13 +1,13 @@
-import { type CSSProperties, type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 
-import logo from '@/assets/image/rhcloud-logo.png'
-import { openExternalUrl } from '@/utils/open-external-url'
-
-import { checkLine, panelUrls, SubscriptionRequiredError } from '../api'
+import { checkLine, SubscriptionRequiredError } from '../api'
+import { reloadCloudState } from '../cloud-state'
+import { AuthLayout } from '../components/auth-layout'
+import { Field } from '../components/field'
 import { Button, LinkButton } from '../components/ui'
 import { hasFreshSession, storage } from '../storage'
-import { signIn, syncSubscription } from '../sync'
+import { openForgotPassword, signIn, syncSubscription } from '../sync'
 import { useRhTokens } from '../theme'
 
 const LoginPage = () => {
@@ -43,6 +43,7 @@ const LoginPage = () => {
       await syncSubscription().catch((err) => {
         if (!(err instanceof SubscriptionRequiredError)) throw err
       })
+      reloadCloudState()
       navigate('/', { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -51,201 +52,112 @@ const LoginPage = () => {
     }
   }
 
-  const inputStyle: CSSProperties = {
-    height: 44,
-    boxSizing: 'border-box',
-    padding: '0 14px',
-    borderRadius: 10,
-    border: `1px solid ${t.inputBorder}`,
-    font: 'inherit',
-    fontWeight: 400,
-    fontSize: 15,
-    color: t.text,
-    background: t.surface,
-    outlineColor: t.primary,
-  }
-  const labelStyle: CSSProperties = {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 6,
-    fontSize: 14,
-    fontWeight: 600,
-  }
-
   return (
-    <div
-      className="rh-fade"
-      style={{ display: 'flex', flex: 1, minHeight: 0, background: t.surface }}
+    <AuthLayout
+      title="登录账户"
+      hint="使用 RHCloud 官网的邮箱和密码"
+      onSubmit={onSubmit}
     >
+      <Field
+        label="邮箱"
+        type="email"
+        autoComplete="username"
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+      />
+      <Field
+        label="密码"
+        type="password"
+        autoComplete="current-password"
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+      />
       <div
-        data-tauri-drag-region="true"
         style={{
-          width: '44%',
-          maxWidth: 460,
-          flexShrink: 0,
-          boxSizing: 'border-box',
-          padding: 40,
           display: 'flex',
-          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          fontSize: 14,
+        }}
+      >
+        <label
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            cursor: 'pointer',
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
+            style={{
+              width: 18,
+              height: 18,
+              accentColor: t.primary,
+              margin: 0,
+            }}
+          />
+          记住密码
+        </label>
+        <LinkButton onClick={() => void openForgotPassword()}>
+          忘记密码？
+        </LinkButton>
+      </div>
+      {error && (
+        <div
+          role="alert"
+          className="rh-fade"
+          style={{ fontSize: 14, color: t.bad, lineHeight: 1.5 }}
+        >
+          {error}
+        </div>
+      )}
+      <Button
+        type="submit"
+        variant="primary"
+        loading={busy}
+        style={{ height: 46, flexShrink: 0, fontSize: 16 }}
+      >
+        {busy ? '正在登录…' : '登录'}
+      </Button>
+      <div style={{ textAlign: 'center', fontSize: 14, color: t.text2 }}>
+        还没有账户？
+        <LinkButton
+          onClick={() =>
+            navigate('/register', { state: { email: email.trim() } })
+          }
+        >
+          注册
+        </LinkButton>
+      </div>
+      <div
+        style={{
+          display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          gap: 16,
-          background: t.bg,
-          borderRight: `1px solid ${t.border}`,
+          gap: 8,
+          marginTop: 10,
+          fontSize: 12,
+          color: t.text2,
         }}
       >
-        <img
-          src={logo}
-          alt="RHCloud"
+        <span
           style={{
-            width: '78%',
-            maxWidth: 300,
-            aspectRatio: '514 / 343',
-            objectFit: 'contain',
+            width: 7,
+            height: 7,
+            borderRadius: '50%',
+            background: lineOk === false ? t.warn : lineOk ? t.ok : t.text2,
           }}
         />
-        <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: 0.3 }}>
-          RHCloud
-        </div>
-        <div style={{ fontSize: 14, color: t.text2 }}>
-          登录后自动同步你的套餐和节点
-        </div>
+        {lineOk === null
+          ? '正在检测线路…'
+          : lineOk
+            ? '线路正常 · 已自动选择最快的服务地址'
+            : '暂时连不上 RHCloud，请检查网络'}
       </div>
-
-      <form
-        onSubmit={onSubmit}
-        className="rh-page"
-        style={{
-          flex: 1,
-          boxSizing: 'border-box',
-          padding: '48px clamp(32px, 9vw, 96px) 32px',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          gap: 18,
-          overflowY: 'auto',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 6,
-            marginBottom: 8,
-          }}
-        >
-          <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700 }}>登录账户</h1>
-          <p style={{ margin: 0, fontSize: 14, color: t.text2 }}>
-            使用 RHCloud 官网的邮箱和密码
-          </p>
-        </div>
-        <label style={labelStyle}>
-          邮箱
-          <input
-            type="email"
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            style={inputStyle}
-          />
-        </label>
-        <label style={labelStyle}>
-          密码
-          <input
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            style={inputStyle}
-          />
-        </label>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            fontSize: 14,
-          }}
-        >
-          <label
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              cursor: 'pointer',
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(e) => setRemember(e.target.checked)}
-              style={{
-                width: 18,
-                height: 18,
-                accentColor: t.primary,
-                margin: 0,
-              }}
-            />
-            记住密码
-          </label>
-          <LinkButton
-            onClick={() => void openExternalUrl(panelUrls.forgetPassword())}
-          >
-            忘记密码？
-          </LinkButton>
-        </div>
-        {error && (
-          <div
-            role="alert"
-            className="rh-fade"
-            style={{ fontSize: 14, color: t.bad, lineHeight: 1.5 }}
-          >
-            {error}
-          </div>
-        )}
-        <Button
-          type="submit"
-          variant="primary"
-          loading={busy}
-          style={{ height: 46, fontSize: 16 }}
-        >
-          {busy ? '正在登录…' : '登录'}
-        </Button>
-        <div style={{ textAlign: 'center', fontSize: 14, color: t.text2 }}>
-          还没有账户？
-          <LinkButton
-            onClick={() => void openExternalUrl(panelUrls.register())}
-          >
-            注册
-          </LinkButton>
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            marginTop: 10,
-            fontSize: 12,
-            color: t.text2,
-          }}
-        >
-          <span
-            style={{
-              width: 7,
-              height: 7,
-              borderRadius: '50%',
-              background: lineOk === false ? t.warn : lineOk ? t.ok : t.text2,
-            }}
-          />
-          {lineOk === null
-            ? '正在检测线路…'
-            : lineOk
-              ? '线路正常 · 已自动选择最快的服务地址'
-              : '暂时无法更新线路列表，将使用内置地址'}
-        </div>
-      </form>
-    </div>
+    </AuthLayout>
   )
 }
 

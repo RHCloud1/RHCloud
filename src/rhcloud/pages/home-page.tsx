@@ -26,7 +26,6 @@ import {
   useNodeGroups,
 } from '../hooks'
 import { storage } from '../storage'
-import { openPanel } from '../sync'
 import {
   BRAND_BLUE,
   BRAND_GRADIENT,
@@ -273,6 +272,7 @@ const ConnectionCard = () => {
 
 const AccountCard = () => {
   const t = useRhTokens()
+  const navigate = useNavigate()
   const { info, status, lastSyncAt, syncing, error, sync, refreshInfo } =
     useCloud()
   const email = storage.session?.email ?? ''
@@ -335,9 +335,7 @@ const AccountCard = () => {
             {email}
           </span>
         </div>
-        <LinkButton onClick={() => void openPanel('dashboard')}>
-          用户中心 ›
-        </LinkButton>
+        <LinkButton onClick={() => navigate('/account')}>用户中心 ›</LinkButton>
       </div>
       <div
         style={{
@@ -418,7 +416,7 @@ const AccountCard = () => {
         </Button>
         <Button
           variant={needsRenewal ? 'primary' : 'secondary'}
-          onClick={() => void openPanel('plan')}
+          onClick={() => navigate('/store')}
           style={{ flex: 1 }}
         >
           {status === 'noPlan' ? '购买套餐' : '续费'}

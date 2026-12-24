@@ -1,5 +1,6 @@
 import { useLockFn } from 'ahooks'
 import { type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 
 import { useServiceInstaller } from '@/hooks/use-service-installer'
 import { useServiceUninstaller } from '@/hooks/use-service-uninstaller'
@@ -17,7 +18,6 @@ import {
 } from '../components/ui'
 import { useCloud } from '../hooks'
 import { storage } from '../storage'
-import { openPanel } from '../sync'
 import { SIZE, useRhTokens } from '../theme'
 
 const THEMES = [
@@ -85,6 +85,7 @@ const SettingsPage = () => {
   const { installServiceAndRestartCore } = useServiceInstaller()
   const { uninstallServiceAndStartSidecar } = useServiceUninstaller()
   const { logout } = useCloud()
+  const navigate = useNavigate()
 
   const patch = (value: Partial<IVergeConfig>) =>
     patchVerge(value).catch((error) => showNotice.error(error))
@@ -185,7 +186,7 @@ const SettingsPage = () => {
               <>
                 <div>{storage.session?.email ?? ''}</div>
                 <LinkButton
-                  onClick={() => void openPanel('dashboard')}
+                  onClick={() => navigate('/account')}
                   style={{ fontSize: 13 }}
                 >
                   打开用户中心 ›

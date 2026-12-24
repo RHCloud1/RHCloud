@@ -3,8 +3,11 @@ import {
   type ButtonHTMLAttributes,
   type CSSProperties,
   type ReactNode,
+  useId,
   useState,
 } from 'react'
+
+import { useThemeMode } from '@/services/states'
 
 import { SIZE, useRhTokens } from '../theme'
 
@@ -281,5 +284,74 @@ export const LinkButton = ({
     >
       {children}
     </button>
+  )
+}
+
+/** A list to pick one from. */
+export const RadioList = <T extends string | number>({
+  label,
+  options,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string
+  options: readonly { value: T; label: string; disabled?: boolean }[]
+  value: T | null
+  disabled?: boolean
+  onChange: (value: T) => void
+}) => {
+  const t = useRhTokens()
+  const mode = useThemeMode()
+  const groupId = useId()
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        colorScheme: mode,
+      }}
+    >
+      {options.map((option) => {
+        const off = disabled || option.disabled
+        const checked = option.value === value
+        return (
+          <label
+            key={option.value}
+            className="rh-surface"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              minHeight: 44,
+              boxSizing: 'border-box',
+              padding: '8px 14px',
+              borderRadius: SIZE.controlRadius,
+              border: `1px solid ${checked ? t.primary : t.inputBorder}`,
+              cursor: off ? 'default' : 'pointer',
+              opacity: off ? 0.6 : 1,
+            }}
+          >
+            <input
+              type="radio"
+              name={groupId}
+              checked={checked}
+              disabled={off}
+              onChange={() => onChange(option.value)}
+              style={{
+                width: 16,
+                height: 16,
+                margin: 0,
+                accentColor: t.primary,
+              }}
+            />
+            {option.label}
+          </label>
+        )
+      })}
+    </div>
   )
 }

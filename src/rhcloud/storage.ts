@@ -1,4 +1,7 @@
+import { rhcloudLoadSecrets, rhcloudSaveSecrets } from '@/services/cmds'
+
 import type { SubscriptionInfo } from './api'
+import type { SavedGiftOrder } from './gift-shop'
 
 const PREFIX = 'rhcloud.'
 const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
@@ -38,6 +41,52 @@ export interface Session {
   loginAt: number
 }
 
+/** Kept in a file that only this Windows user can decrypt, and in memory while the app runs. */
+interface Secrets {
+  session?: Session | null
+  /** The gift card order being paid; kept until the card is on the account, also after signing out. */
+  giftOrder?: SavedGiftOrder | null
+}
+
+let secrets: Secrets = {}
+let saving: Promise<boolean> = Promise.resolve(true)
+
+const saveSecrets = (patch: Secrets) => {
+  secrets = { ...secrets, ...patch }
+  const text =
+    secrets.session || secrets.giftOrder ? JSON.stringify(secrets) : ''
+  // One after the other, so that the last change is the one that stays.
+  saving = saving
+    .then(() => rhcloudSaveSecrets(text))
+    .then(() => true)
+    .catch((error) => {
+      console.warn('[rhcloud] cannot save the account', error)
+      return false
+    })
+  return saving
+}
+
+const readSecrets = async () => {
+  try {
+    secrets = JSON.parse((await rhcloudLoadSecrets()) || '{}') ?? {}
+  } catch (error) {
+    console.warn('[rhcloud] cannot read the saved account', error)
+  }
+  // Up to 1.0.8 the session was kept here, readable for everyone.
+  const plain = readJson<Session | null>('session', null)
+  if (!plain) return
+  const session = secrets.session ?? plain
+  if (await saveSecrets({ session })) write('session', null)
+}
+
+let loading: Promise<void> | null = null
+
+/** Has to be done before the first page is drawn: it decides whether that is the login page. */
+export const loadSecrets = () => {
+  loading ??= readSecrets()
+  return loading
+}
+
 export const storage = {
   get baseUrl() {
     return read('baseUrl') ?? ''
@@ -64,11 +113,31 @@ export const storage = {
     write('domainConfigUpdatedAt', String(value))
   },
 
+  /** What the weekly check on the panel's server says about its domains, as received. */
+  get domainStatus() {
+    return read('domainStatus') ?? ''
+  },
+  set domainStatus(value: string) {
+    write('domainStatus', value)
+  },
+  get domainStatusNext() {
+    return Number(read('domainStatusNext') ?? 0)
+  },
+  set domainStatusNext(value: number) {
+    write('domainStatusNext', String(value))
+  },
+
   get session(): Session | null {
-    return readJson<Session | null>('session', null)
+    return secrets.session ?? null
   },
   set session(value: Session | null) {
-    write('session', value ? JSON.stringify(value) : null)
+    void saveSecrets({ session: value })
+  },
+  get giftOrder(): SavedGiftOrder | null {
+    return secrets.giftOrder ?? null
+  },
+  set giftOrder(value: SavedGiftOrder | null) {
+    void saveSecrets({ giftOrder: value })
   },
   /** Last email typed on the login page, kept after logout. */
   get lastEmail() {

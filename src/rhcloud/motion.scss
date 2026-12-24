@@ -151,6 +151,18 @@
   animation: rh-halo 1.3s ease-out infinite;
 }
 
+// Dims the title bar above a dialog's backdrop, and lets clicks through to it.
+.rh-backdrop::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 36px;
+  background: inherit;
+  pointer-events: none;
+}
+
 // Windows: Settings > Accessibility > Visual effects > Animation effects.
 @media (prefers-reduced-motion: reduce) {
   [class*="rh-"] {

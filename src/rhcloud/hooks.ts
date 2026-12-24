@@ -1,5 +1,5 @@
 import { useLockFn } from 'ahooks'
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { useProxySelection } from '@/hooks/use-proxy-selection'
@@ -16,131 +16,90 @@ import { showNotice } from '@/services/notice-service'
 import { requestService } from '@/services/service-request'
 import { getRecord, type ProxyGroupView } from '@/types/proxy-view'
 
+import { resetAccount } from './account-model'
+import { subscriptionStatus, updateDomainStatusIfDue } from './api'
 import {
-  AuthExpiredError,
-  subscriptionStatus,
-  SubscriptionRequiredError,
-  type SubscriptionInfo,
-} from './api'
+  cloudState,
+  refreshInfo,
+  reloadCloudState,
+  runSync,
+} from './cloud-state'
+import { resetGift, resumeGiftOrder } from './gift-model'
 import { hasFreshSession, storage } from './storage'
-import { refreshSubscriptionInfo, signOut, syncSubscription } from './sync'
+import { resetStore } from './store-model'
+import { signOut } from './sync'
 
 const AUTO_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000
+const RETURN_RELOAD_MS = 10_000
 
-// Tiny store so every screen sees the same subscription/sync state.
-interface CloudState {
-  info: SubscriptionInfo | null
-  lastSyncAt: number
-  syncing: boolean
-  error: string
-}
-let state: CloudState = {
-  info: storage.subscription,
-  lastSyncAt: storage.lastSyncAt,
-  syncing: false,
-  error: '',
-}
-const listeners = new Set<() => void>()
-const setState = (patch: Partial<CloudState>) => {
-  state = { ...state, ...patch }
-  listeners.forEach((listener) => listener())
-}
-const subscribe = (listener: () => void) => {
-  listeners.add(listener)
-  return () => listeners.delete(listener)
-}
-
-const errorText = (error: unknown) =>
-  error instanceof Error ? error.message : String(error)
-
-let syncPromise: Promise<boolean> | null = null
-
-/** Runs one subscription sync at a time; resolves false when it failed. */
-const runSync = () => {
-  syncPromise ??= (async () => {
-    setState({ syncing: true, error: '' })
-    try {
-      const info = await syncSubscription()
-      setState({ info, lastSyncAt: storage.lastSyncAt })
-      return true
-    } catch (error) {
-      setState({
-        info:
-          error instanceof SubscriptionRequiredError
-            ? error.subscription
-            : state.info,
-        error: errorText(error),
-      })
-      if (error instanceof AuthExpiredError) throw error
-      return false
-    } finally {
-      setState({ syncing: false })
-      syncPromise = null
-    }
-  })()
-  return syncPromise
+const endSession = async () => {
+  await signOut()
+  resetStore()
+  resetAccount()
+  resetGift()
+  reloadCloudState()
 }
 
 export const useCloud = () => {
-  const snapshot = useSyncExternalStore(subscribe, () => state)
+  const snapshot = cloudState.useValue()
   const navigate = useNavigate()
 
-  const handleAuthError = useCallback(
-    async (error: unknown) => {
-      if (!(error instanceof AuthExpiredError)) return false
-      await signOut()
-      showNotice.info('登录已过期，请重新登录')
-      navigate('/login', { replace: true })
-      return true
-    },
-    [navigate],
-  )
-
-  const sync = useCallback(async () => {
-    try {
-      return await runSync()
-    } catch (error) {
-      await handleAuthError(error)
-      return false
-    }
-  }, [handleAuthError])
-
-  const refreshInfo = useCallback(async () => {
-    try {
-      setState({ info: await refreshSubscriptionInfo() })
-    } catch (error) {
-      if (!(await handleAuthError(error)))
-        console.warn('[rhcloud] refresh failed', error)
-    }
-  }, [handleAuthError])
-
   const logout = useCallback(async () => {
-    await signOut()
-    setState({ info: null, lastSyncAt: 0, error: '' })
+    await endSession()
     navigate('/login', { replace: true })
   }, [navigate])
 
   const status = snapshot.info ? subscriptionStatus(snapshot.info) : null
-  return { ...snapshot, status, sync, refreshInfo, logout }
+  return { ...snapshot, status, sync: runSync, refreshInfo, logout }
 }
 
-/** Keeps the profile fresh: syncs on start when stale or missing, then hourly. */
-export const useAutoSync = () => {
-  const { sync } = useCloud()
+/** Goes to the login page as soon as any request finds out that the login is over. */
+export const useExpiredSession = () => {
+  const { expired, logout } = useCloud()
   useEffect(() => {
-    const due = () =>
-      hasFreshSession() &&
-      (!storage.profileUid ||
-        Date.now() - storage.lastSyncAt > AUTO_SYNC_INTERVAL_MS)
-    if (due()) void sync()
-    const timer = window.setInterval(
-      () => {
-        if (due()) void sync()
-      },
-      5 * 60 * 1000,
-    )
+    if (!expired) return
+    void logout().then(() => showNotice.info('登录已过期，请重新登录'))
+  }, [expired, logout])
+}
+
+/** Keeps the profile fresh: syncs on start when stale or missing, then daily. */
+export const useAutoSync = () => {
+  useEffect(() => {
+    const check = () => {
+      if (!hasFreshSession()) return
+      const due =
+        !storage.profileUid ||
+        Date.now() - storage.lastSyncAt > AUTO_SYNC_INTERVAL_MS
+      if (due) void runSync()
+      void updateDomainStatusIfDue()
+    }
+    check()
+    void resumeGiftOrder()
+    const timer = window.setInterval(check, 5 * 60 * 1000)
     return () => window.clearInterval(timer)
-  }, [sync])
+  }, [])
+}
+
+/** Loads when a page opens and again when the user comes back to the window, maybe from paying. */
+export const useReloadOnReturn = (load: () => Promise<void>) => {
+  useEffect(() => {
+    let last = 0
+    const reload = () => {
+      if (Date.now() - last < RETURN_RELOAD_MS) return
+      last = Date.now()
+      void load()
+    }
+    reload()
+    window.addEventListener('focus', reload)
+    return () => window.removeEventListener('focus', reload)
+  }, [load])
+}
+
+/** The last value there was, so that a dialog keeps its content while it fades out. */
+export const useLast = <T>(value: T | null) => {
+  const [last, setLast] = useState(value)
+  if (value !== null && value !== last) setLast(value)
+  return value ?? last
 }
 
 export interface CurrentNode {

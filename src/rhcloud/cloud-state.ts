@@ -1,0 +1,86 @@
+import { showNotice } from '@/services/notice-service'
+
+import {
+  AuthExpiredError,
+  SubscriptionRequiredError,
+  type SubscriptionInfo,
+} from './api'
+import { createState } from './state'
+import { storage } from './storage'
+import { refreshSubscriptionInfo, syncSubscription } from './sync'
+
+interface CloudState {
+  info: SubscriptionInfo | null
+  lastSyncAt: number
+  syncing: boolean
+  error: string
+  /** The panel no longer accepts the login; the layout then leads to the login page. */
+  expired: boolean
+}
+
+/** Every screen sees the same subscription and sync state. */
+export const cloudState = createState<CloudState>({
+  info: storage.subscription,
+  lastSyncAt: storage.lastSyncAt,
+  syncing: false,
+  error: '',
+  expired: false,
+})
+
+/** Takes over what a sign-in or sign-out has stored. */
+export const reloadCloudState = () =>
+  cloudState.set({
+    info: storage.subscription,
+    lastSyncAt: storage.lastSyncAt,
+    error: '',
+    expired: false,
+  })
+
+/** What to tell the user about `error`; also notices when the login is over. */
+export const describeError = (error: unknown) => {
+  if (error instanceof AuthExpiredError) cloudState.set({ expired: true })
+  return error instanceof Error ? error.message : String(error)
+}
+
+/** Shows `error`, unless it leads to the login page, which says so itself. */
+export const notifyError = (error: unknown, duration?: number) => {
+  const message = describeError(error)
+  if (!(error instanceof AuthExpiredError)) showNotice.error(message, duration)
+}
+
+let syncPromise: Promise<boolean> | null = null
+
+/** Runs one subscription sync at a time; resolves false when it failed. */
+export const runSync = () => {
+  syncPromise ??= (async () => {
+    cloudState.set({ syncing: true, error: '' })
+    try {
+      const info = await syncSubscription()
+      cloudState.set({ info, lastSyncAt: storage.lastSyncAt })
+      return true
+    } catch (error) {
+      if (error instanceof SubscriptionRequiredError)
+        cloudState.set({ info: error.subscription })
+      cloudState.set({ error: describeError(error) })
+      return false
+    } finally {
+      cloudState.set({ syncing: false })
+      syncPromise = null
+    }
+  })()
+  return syncPromise
+}
+
+/** For when nodes or credentials have just changed: a sync that is already running may miss that. */
+export const resync = async () => {
+  await syncPromise
+  return runSync()
+}
+
+export const refreshInfo = async () => {
+  try {
+    cloudState.set({ info: await refreshSubscriptionInfo() })
+  } catch (error) {
+    console.warn('[rhcloud] refresh failed', describeError(error))
+  }
+}

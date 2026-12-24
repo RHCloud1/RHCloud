@@ -7,7 +7,16 @@ import { useVisibility } from '@/hooks/use-visibility'
 import parseTraffic from '@/utils/parse-traffic'
 import { version } from '@root/package.json'
 
-import { useAutoSync, useGlobalFollowsMain, useMainSelectsNode } from '../hooks'
+import { CheckoutDialog } from '../components/checkout-dialog'
+import { ConfirmDialog } from '../components/confirm-dialog'
+import { GiftCardDialog } from '../components/gift-card-dialog'
+import { StageDialog } from '../components/stage-dialog'
+import {
+  useAutoSync,
+  useExpiredSession,
+  useGlobalFollowsMain,
+  useMainSelectsNode,
+} from '../hooks'
 import { hasFreshSession, storage } from '../storage'
 import { renewStaleSession } from '../sync'
 import { useRhTokens } from '../theme'
@@ -53,6 +62,26 @@ const NAV_ITEMS = [
     ),
   },
   {
+    to: '/store',
+    label: '套餐',
+    icon: icon(
+      <>
+        <path d="M6 7h12l1 14H5L6 7Z" />
+        <path d="M9 10V6a3 3 0 0 1 6 0v4" />
+      </>,
+    ),
+  },
+  {
+    to: '/account',
+    label: '账户',
+    icon: icon(
+      <>
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21a8 8 0 0 1 16 0" />
+      </>,
+    ),
+  },
+  {
     to: '/settings',
     label: '设置',
     icon: icon(
@@ -87,6 +116,7 @@ export const AppLayout = () => {
     response: { data: traffic },
   } = useTrafficData({ enabled: visible })
   useAutoSync()
+  useExpiredSession()
   useGlobalFollowsMain()
   useMainSelectsNode()
   const [renewing, setRenewing] = useState(
@@ -226,6 +256,11 @@ export const AppLayout = () => {
       >
         <Outlet />
       </main>
+      {/* Here and not on a page: an order goes on while the user looks at something else. */}
+      <CheckoutDialog />
+      <GiftCardDialog />
+      <StageDialog />
+      <ConfirmDialog />
     </div>
   )
 }

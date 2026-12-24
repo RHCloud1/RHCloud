@@ -12,6 +12,7 @@ import { BaseErrorBoundary } from './components/base'
 import { router } from './pages/_routers'
 import { AppDataProvider } from './providers/app-data-provider'
 import { WindowProvider } from './providers/window'
+import { loadSecrets } from './rhcloud/storage'
 import { FALLBACK_LANGUAGE, initializeLanguage } from './services/i18n'
 import {
   preloadAppData,
@@ -62,9 +63,10 @@ const initializeApp = (initialThemeMode: 'light' | 'dark') => {
 }
 
 const bootstrap = async () => {
-  const appDataPromise = preloadAppData()
-
-  const { initialThemeMode } = await appDataPromise
+  const [{ initialThemeMode }] = await Promise.all([
+    preloadAppData(),
+    loadSecrets(),
+  ])
   initializeApp(initialThemeMode)
 }
 
@@ -80,7 +82,8 @@ bootstrap().catch((error) => {
         fallbackError,
       )
     })
-    .finally(() => {
+    .finally(async () => {
+      await loadSecrets()
       initializeApp(resolveThemeMode(getPreloadConfig()))
     })
 })

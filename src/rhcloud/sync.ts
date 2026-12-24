@@ -12,15 +12,17 @@ import { openExternalUrl } from '@/utils/open-external-url'
 import {
   AuthExpiredError,
   clashSubscribeUrl,
+  ensureReachableBaseUrl,
   fetchSubscription,
   login,
   panelUrls,
   quickLoginUrl,
+  register,
   subscriptionStatus,
   SubscriptionRequiredError,
   type SubscriptionInfo,
 } from './api'
-import { hasFreshSession, storage } from './storage'
+import { hasFreshSession, storage, type Session } from './storage'
 
 export const PROFILE_NAME = 'RHCloud'
 
@@ -32,12 +34,12 @@ const PROFILE_OPTION: IProfileOption = {
   timeout_seconds: 30,
 }
 
-export const signIn = async (
+const startSession = (
   email: string,
+  token: string,
   password: string,
   remember: boolean,
 ) => {
-  const token = await login(email, password)
   storage.lastEmail = email
   storage.rememberPassword = remember
   storage.session = {
@@ -48,17 +50,41 @@ export const signIn = async (
   }
 }
 
+export const signIn = async (
+  email: string,
+  password: string,
+  remember: boolean,
+) => startSession(email, await login(email, password), password, remember)
+
+/** Creates an account and signs in to it, with the password remembered. */
+export const signUp = async (
+  email: string,
+  password: string,
+  emailCode: string,
+  inviteCode: string,
+) => {
+  const token = await register(email, password, emailCode, inviteCode)
+  startSession(email, token, password, true)
+}
+
+const logInAgain = async (session: Session) => {
+  const token = await login(session.email, session.password)
+  // Not after a sign-out, and with the password that may have been changed meanwhile.
+  const current = storage.session
+  if (current?.email === session.email)
+    storage.session = { ...current, token, loginAt: Date.now() }
+  return token
+}
+
 /** Re-logs in with the saved password when the panel says the token expired. */
-const withFreshToken = async <T>(run: (token: string) => Promise<T>) => {
+export const withFreshToken = async <T>(run: (token: string) => Promise<T>) => {
   const session = storage.session
   if (!session?.token) throw new AuthExpiredError('请先登录')
   try {
     return await run(session.token)
   } catch (error) {
     if (!(error instanceof AuthExpiredError) || !session.password) throw error
-    const token = await login(session.email, session.password)
-    storage.session = { ...session, token, loginAt: Date.now() }
-    return run(token)
+    return run(await logInAgain(session))
   }
 }
 
@@ -68,21 +94,28 @@ export const renewStaleSession = async () => {
   if (hasFreshSession()) return true
   if (!session?.token || !session.password) return false
   try {
-    const token = await login(session.email, session.password)
-    storage.session = { ...session, token, loginAt: Date.now() }
+    await logInAgain(session)
     return true
   } catch {
     return false
   }
 }
 
-/** Opens a panel page in the browser, signed in when the panel hands out a login link. */
-export const openPanel = async (page: 'dashboard' | 'plan') => {
-  const url = await withFreshToken((token) => quickLoginUrl(token, page)).catch(
-    () => panelUrls[page](),
-  )
-  await openExternalUrl(url)
+/** The browser doesn't use the app's own entry, so the address has to work without it. */
+const openInBrowser = async (link: () => string | Promise<string>) => {
+  await ensureReachableBaseUrl().catch(() => {})
+  await openExternalUrl(await link())
 }
+
+export const openForgotPassword = () => openInBrowser(panelUrls.forgetPassword)
+
+/** Opens a panel page in the browser, signed in when the panel hands out a login link. */
+export const openPanel = (page: 'dashboard' | 'plan') =>
+  openInBrowser(() =>
+    withFreshToken((token) => quickLoginUrl(token, page)).catch(() =>
+      panelUrls[page](),
+    ),
+  )
 
 export const refreshSubscriptionInfo = () =>
   withFreshToken(async (token) => {
