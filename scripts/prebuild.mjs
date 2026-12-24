@@ -123,26 +123,9 @@ async function updateHashCache(targetPath) {
 }
 
 // Mihomo release maps
-// Pinned cores archived in RHCloud1/mihomo; bump both the version and the archive together.
-const META_ALPHA_VERSION = 'alpha-148bb6b'
-const META_ALPHA_URL_PREFIX = `https://github.com/RHCloud1/mihomo/releases/download/${META_ALPHA_VERSION}`
-
-const META_VERSION = 'v1.19.35'
+// Pinned core archived in RHCloud1/mihomo; bump both the version and the archive together.
+const META_VERSION = 'v1.19.36'
 const META_URL_PREFIX = `https://github.com/RHCloud1/mihomo/releases/download`
-
-const META_ALPHA_MAP = {
-  'win32-x64': 'mihomo-windows-amd64-v2',
-  'win32-ia32': 'mihomo-windows-386',
-  'win32-arm64': 'mihomo-windows-arm64',
-  'darwin-x64': 'mihomo-darwin-amd64-v1-go122',
-  'darwin-arm64': 'mihomo-darwin-arm64-go122',
-  'linux-x64': 'mihomo-linux-amd64-v2',
-  'linux-ia32': 'mihomo-linux-386',
-  'linux-arm64': 'mihomo-linux-arm64',
-  'linux-arm': 'mihomo-linux-armv7',
-  'linux-riscv64': 'mihomo-linux-riscv64',
-  'linux-loong64': 'mihomo-linux-loong64',
-}
 
 const META_MAP = {
   'win32-x64': 'mihomo-windows-amd64-v2',
@@ -160,22 +143,6 @@ const META_MAP = {
 
 if (!META_MAP[`${platform}-${arch}`]) {
   throw new Error(`clash meta unsupported platform "${platform}-${arch}"`)
-}
-if (!META_ALPHA_MAP[`${platform}-${arch}`]) {
-  throw new Error(`clash meta alpha unsupported platform "${platform}-${arch}"`)
-}
-
-function clashMetaAlpha() {
-  const name = META_ALPHA_MAP[`${platform}-${arch}`]
-  const isWin = platform === 'win32'
-  const urlExt = isWin ? 'zip' : 'gz'
-  return {
-    name: 'verge-mihomo-alpha',
-    targetFile: `verge-mihomo-alpha-${SIDECAR_HOST}${isWin ? '.exe' : ''}`,
-    exeFile: `${name}${isWin ? '.exe' : ''}`,
-    zipFile: `${name}-${META_ALPHA_VERSION}.${urlExt}`,
-    downloadURL: `${META_ALPHA_URL_PREFIX}/${name}-${META_ALPHA_VERSION}.${urlExt}`,
-  }
 }
 
 function clashMeta() {
@@ -559,9 +526,9 @@ async function resolveServiceBundle() {
   }
 }
 
-/// The NSIS installer publishes the bundled cores into the service's approved directory and must
-/// attest exactly the bytes it unpacked. The digests are computed here, where the sidecars land,
-/// and reach installer.nsi through the installerHooks include (see tauri.windows.conf.json).
+/// The NSIS installer publishes the bundled core into the service's approved directory and must
+/// attest exactly the bytes it unpacked. The digest is computed here, where the sidecar lands,
+/// and reaches installer.nsi through the installerHooks include (see tauri.windows.conf.json).
 const CORE_HASHES_NSH = path.join(
   cwd,
   'src-tauri',
@@ -570,18 +537,11 @@ const CORE_HASHES_NSH = path.join(
   'core-hashes.nsh',
 )
 async function resolveCoreHashes() {
-  const lines = []
-  for (const [define, name] of [
-    ['MIHOMO_SHA256', 'verge-mihomo'],
-    ['MIHOMO_ALPHA_SHA256', 'verge-mihomo-alpha'],
-  ]) {
-    const sidecar = path.join(SIDECAR_DIR, `${name}-${SIDECAR_HOST}.exe`)
-    const digest = createHash('sha256')
-      .update(await fsp.readFile(sidecar))
-      .digest('hex')
-    lines.push(`!define ${define} "${digest}"`)
-  }
-  await fsp.writeFile(CORE_HASHES_NSH, `${lines.join('\n')}\n`)
+  const sidecar = path.join(SIDECAR_DIR, `verge-mihomo-${SIDECAR_HOST}.exe`)
+  const digest = createHash('sha256')
+    .update(await fsp.readFile(sidecar))
+    .digest('hex')
+  await fsp.writeFile(CORE_HASHES_NSH, `!define MIHOMO_SHA256 "${digest}"\n`)
   log_success(`Generated ${CORE_HASHES_NSH}`)
 }
 
@@ -624,16 +584,11 @@ const resolveUnSetDnsScript = () =>
 
 const tasks = [
   {
-    name: 'verge-mihomo-alpha',
-    func: () => resolveSidecar(clashMetaAlpha()),
-    retry: 5,
-  },
-  {
     name: 'verge-mihomo',
     func: () => resolveSidecar(clashMeta()),
     retry: 5,
   },
-  // After both sidecar tasks: it hashes what they downloaded.
+  // After the sidecar task: it hashes what that downloaded.
   { name: 'core_hashes', func: resolveCoreHashes, retry: 1, winOnly: true },
   { name: 'plugin', func: resolvePlugin, retry: 5, winOnly: true },
   { name: 'service', func: resolveServiceBundle, retry: 5 },

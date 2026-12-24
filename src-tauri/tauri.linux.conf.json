@@ -28,8 +28,7 @@
       "./sidecar/rhcloud-service",
       "./sidecar/rhcloud-service-install",
       "./sidecar/rhcloud-service-uninstall",
-      "./sidecar/verge-mihomo",
-      "./sidecar/verge-mihomo-alpha"
+      "./sidecar/verge-mihomo"
     ]
   }
 }

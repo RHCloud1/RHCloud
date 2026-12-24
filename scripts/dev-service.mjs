@@ -113,19 +113,18 @@ export async function ensureDevelopmentService({
     /^host: (.+)$/m,
   )?.[1]
   if (!host) throw new Error('rustc did not report its host target')
-  const args = ['--prepare-install', '--ensure']
-  for (const name of ['verge-mihomo', 'verge-mihomo-alpha']) {
-    args.push(
-      '--core',
-      `${name}${extension}`,
-      join(
-        repositoryRoot,
-        'src-tauri',
-        'sidecar',
-        `${name}-${host}${extension}`,
-      ),
-    )
-  }
+  const args = [
+    '--prepare-install',
+    '--ensure',
+    '--core',
+    `verge-mihomo${extension}`,
+    join(
+      repositoryRoot,
+      'src-tauri',
+      'sidecar',
+      `verge-mihomo-${host}${extension}`,
+    ),
+  ]
   await run(installer, args)
   return serviceDirectory
 }
