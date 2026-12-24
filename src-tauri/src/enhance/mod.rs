@@ -20,6 +20,7 @@ use crate::utils::dirs;
 use crate::{
     config::{Config, IProfiles, IVerge, PrfItem},
     constants,
+    rhcloud::entry,
     utils::tmpl,
 };
 use anyhow::{Context as _, Result};
@@ -960,6 +961,7 @@ pub async fn enhance(
     notify_discarded_keys(authoritative.overridden(&authoritative, &authoritative.current(&config)));
     let config = authoritative.enforce(config);
     let config = ensure_lan_bind_address(config);
+    let config = if enable_tun { entry::keep_direct(config) } else { config };
 
     let config = cleanup_proxy_groups(config);
     let config = use_sort(config);

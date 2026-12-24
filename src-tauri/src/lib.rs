@@ -9,6 +9,7 @@ mod enhance;
 mod feat;
 pub mod ipc;
 mod process;
+mod rhcloud;
 pub mod utils;
 
 use crate::constants::files;

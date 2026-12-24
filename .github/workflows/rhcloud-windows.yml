@@ -30,6 +30,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # How the app reaches the panel without its domains. A secret, because this repo is public.
+      - name: Check app entry
+        shell: bash
+        env:
+          RHCLOUD_ENTRY: ${{ secrets.RHCLOUD_ENTRY }}
+        run: |
+          node -e '
+            const { hosts, addresses, header, key } = JSON.parse(process.env.RHCLOUD_ENTRY)
+            if (!hosts.length || !addresses.length || !header || !key) process.exit(1)
+          ' 2>/dev/null || {
+            echo "::error::The secret RHCLOUD_ENTRY is missing or incomplete, see RHCLOUD-FORK.md"
+            exit 1
+          }
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@master
         with:
@@ -63,6 +77,8 @@ jobs:
 
       - name: Build installer
         run: pnpm build --target ${{ env.TARGET }}
+        env:
+          RHCLOUD_ENTRY: ${{ secrets.RHCLOUD_ENTRY }}
 
       - name: Locate installer
         id: installer
@@ -81,6 +97,7 @@ jobs:
       - name: Build -s installer
         run: pnpm build --target ${{ env.TARGET }}
         env:
+          RHCLOUD_ENTRY: ${{ secrets.RHCLOUD_ENTRY }}
           VITE_RHCLOUD_FETCH_DOMAIN_CONFIG: 'false'
 
       - name: Locate -s installer

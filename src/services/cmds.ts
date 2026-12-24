@@ -7,6 +7,7 @@ import { debugLog } from '@/utils/debug'
 import { commands } from './bindings'
 import type {
   DownloadEvent,
+  EntryRequest,
   JsonValue,
   ListenerProbe,
   ProxyPortSettings,
@@ -500,4 +501,16 @@ export async function checkMediaUnlock(onComplete: Channel<UnlockItem>) {
 
 export async function checkMediaUnlockItem(name: string) {
   return commands.checkMediaUnlockItem(name)
+}
+
+export async function rhcloudRequest(request: EntryRequest) {
+  return commands.rhcloudRequest(request)
+}
+
+export async function rhcloudLoadSecrets() {
+  return commands.rhcloudLoadSecrets()
+}
+
+export async function rhcloudSaveSecrets(text: string) {
+  return commands.rhcloudSaveSecrets(text)
 }

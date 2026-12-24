@@ -226,6 +226,13 @@ export const commands = {
     __TAURI_INVOKE<UnlockItem[]>('check_media_unlock', { onComplete }),
   checkMediaUnlockItem: (name: string) =>
     __TAURI_INVOKE<UnlockItem>('check_media_unlock_item', { name }),
+  /**  Asks the panel without using its domains. Null when that isn't possible at the moment. */
+  rhcloudRequest: (request: EntryRequest) =>
+    __TAURI_INVOKE<EntryResponse | null>('rhcloud_request', { request }),
+  rhcloudLoadSecrets: () =>
+    __TAURI_INVOKE<string | null>('rhcloud_load_secrets'),
+  rhcloudSaveSecrets: (text: string) =>
+    __TAURI_INVOKE<null>('rhcloud_save_secrets', { text }),
 }
 
 /* Types */
@@ -304,6 +311,22 @@ export type DownloadEvent =
       }
     }
   | { event: 'Finished' }
+
+export type EntryRequest = {
+  /**  Path and query on the panel. */
+  path: string
+  headers: { [key in string]: string }
+  /**  The request is a POST when there is one. */
+  body: string | null
+  timeout_ms: number
+  /**  For a request that must not happen twice: it goes out once, right after this was answered. */
+  probe_path: string | null
+}
+
+export type EntryResponse = {
+  status: number
+  body: string
+}
 
 /**  Operation associated with a pending failure. */
 export type FailedOperation =

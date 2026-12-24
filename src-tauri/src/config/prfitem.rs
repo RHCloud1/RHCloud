@@ -1,5 +1,6 @@
 use crate::{
     config::profiles,
+    rhcloud::entry,
     utils::{
         dirs, help,
         network::{NetworkManager, ProxyType},
@@ -275,16 +276,21 @@ impl PrfItem {
 
         let url = fix_dirty_url(url)?;
 
-        let resp = match NetworkManager::new()
-            .get(
-                url.as_str(),
-                proxy_type,
-                Some(timeout),
-                user_agent.clone(),
-                accept_invalid_certs,
-            )
-            .await
-        {
+        let fetched = match entry::subscription(&url, user_agent.as_deref(), Duration::from_secs(timeout)).await {
+            Some(resp) => Ok(resp),
+            None => {
+                NetworkManager::new()
+                    .get(
+                        url.as_str(),
+                        proxy_type,
+                        Some(timeout),
+                        user_agent.clone(),
+                        accept_invalid_certs,
+                    )
+                    .await
+            }
+        };
+        let resp = match fetched {
             Ok(r) => r,
             Err(e) => {
                 tokio::time::sleep(Duration::from_millis(100)).await;

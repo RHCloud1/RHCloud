@@ -10,6 +10,8 @@ use std::{sync::Arc, time::Duration};
 use sysproxy::Sysproxy;
 use tauri::Url;
 
+pub(crate) const DEFAULT_USER_AGENT: &str = concat!("clash-verge/v", env!("CARGO_PKG_VERSION"));
+
 #[derive(Debug)]
 pub struct HttpResponse {
     status: StatusCode,
@@ -18,7 +20,7 @@ pub struct HttpResponse {
 }
 
 impl HttpResponse {
-    const fn new(status: StatusCode, headers: HeaderMap, body: String) -> Self {
+    pub(crate) const fn new(status: StatusCode, headers: HeaderMap, body: String) -> Self {
         Self { status, headers, body }
     }
 
@@ -101,7 +103,7 @@ impl NetworkManager {
         Ok(builder.build()?)
     }
 
-    fn build_static_webpki_tls_config() -> Result<rustls::ClientConfig> {
+    pub(crate) fn build_static_webpki_tls_config() -> Result<rustls::ClientConfig> {
         let root_store = rustls::RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
         let mut config =
             rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
@@ -252,10 +254,7 @@ impl NetworkManager {
         if let Some(ua) = user_agent {
             headers.insert(USER_AGENT, HeaderValue::from_str(ua.as_str())?);
         } else {
-            headers.insert(
-                USER_AGENT,
-                HeaderValue::from_str(&format!("clash-verge/v{}", env!("CARGO_PKG_VERSION")))?,
-            );
+            headers.insert(USER_AGENT, HeaderValue::from_static(DEFAULT_USER_AGENT));
         }
 
         self.build_client(proxy_url, headers, accept_invalid_certs, timeout_secs, tls_root_mode)
