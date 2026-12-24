@@ -5,7 +5,8 @@
 ## 相比原项目改了什么
 
 **界面和功能**
-- `src/rhcloud/`：全新的界面（登录、首页、节点、设置），登录后自动同步订阅。原版的高级设置全部去掉。
+- `src/rhcloud/`：全新的界面（登录、注册、首页、节点、套餐、账户、设置），登录后自动同步订阅。原版的高级设置全部去掉。
+- `src-tauri/src/rhcloud/` 和 `src-tauri/src/cmd/rhcloud.rs`：客户端访问面板的专用入口，以及登录信息的加密存储。原版后端里只有这几处接了进来：`config/prfitem.rs`（下载订阅先走专用入口）、`enhance/mod.rs`（TUN 模式下专用入口直连）、`utils/network.rs`（两个函数改成可复用）。
 - 原版前端只改了入口：`src/pages/_routers.tsx`、`src/main.tsx`、`src/pages/_theme.tsx`、`src/index.html` 和中英文语言包。
 - 名称、图标、托盘图标换成 RHCloud；只打 Windows 包（`.github/workflows/rhcloud-windows.yml`，原版其他工作流都已停用）。
 - TUN 服务换成自己改名后的 `RHCloud1/RHCloud-service`，不会和电脑上的官方 Clash Verge 冲突。
@@ -14,8 +15,7 @@
 
 | 用途 | 原来 | 现在 | 写在哪 |
 |---|---|---|---|
-| mihomo 内核（正式版） | MetaCubeX/mihomo 最新版 | `RHCloud1/mihomo` release `v1.19.35`（固定版本） | `scripts/prebuild.mjs` 的 `META_VERSION` |
-| mihomo 内核（alpha 版，安装包里也带） | MetaCubeX/mihomo Prerelease-Alpha | `RHCloud1/mihomo` release `alpha-148bb6b` | `scripts/prebuild.mjs` 的 `META_ALPHA_VERSION` |
+| mihomo 内核（正式版） | MetaCubeX/mihomo 最新版 | `RHCloud1/mihomo` release `v1.19.36`（固定版本） | `scripts/prebuild.mjs` 的 `META_VERSION` |
 | 规则库 country.mmdb、GeoLite2-ASN.mmdb、geosite.dat、geoip.dat | MetaCubeX/meta-rules-dat | `RHCloud1/RHCloud` release `build-deps` | `scripts/prebuild.mjs` |
 | enableLoopback.exe | Kuingsmile/uwp-tool | `RHCloud1/RHCloud` release `build-deps` | `scripts/prebuild.mjs` |
 | NSIS 服务插件 | nsis.sourceforge.io | `RHCloud1/RHCloud` release `build-deps` | `scripts/prebuild.mjs` |
@@ -28,16 +28,20 @@
 | 自动更新地址（尚未启用） | 原项目 | `RHCloud1/RHCloud` release `updater` | `src-tauri/tauri.conf.json` |
 
 - Rust 依赖都固定在原作者当时的同一 commit，代码没改。
-- 两个内核 zip 的 sha256 与原作者 release 公布的一致；`build-deps` 里的文件校验值见其中的 `SHA256SUMS.txt`。
+- 内核 zip 的 sha256 与原作者 release 公布的一致；`build-deps` 里的文件校验值见其中的 `SHA256SUMS.txt`。
 - npm、crates.io 上的普通依赖走官方仓库，不另外备份。
 - Tauri 打安装包时会从 tauri-apps 的 release 下载 NSIS 工具（`nsis-3.13.zip`、`nsis_tauri_utils.dll`，版本由 Tauri 决定）。这部分没有改打包配置，仍从 tauri-apps 下载，只在 `build-deps` 里存了一份。万一 tauri-apps 的文件没了：在工作流 `Build installer` 之前加一步，从 `build-deps` 下载这两个文件，放进 `%LOCALAPPDATA%\tauri\NSIS`（zip 解压到该目录，dll 放到 `Plugins\x86-unicode\additional\`），Tauri 发现已存在就不会再下载。
+
+**专用入口的配置**
+
+入口的地址和密钥不在代码里，构建时从 Actions 加密变量 `RHCLOUD_ENTRY` 读取（一行 JSON，格式见 `src-tauri/src/rhcloud/entry.rs` 的 `Config`，内容另存在私有仓库里）。变量没设置或不完整时，工作流第一步就会报错。本机开发不设也能运行，客户端只用面板域名。
 
 ## 如果把这个项目备份到其他账号或位置
 
 假设新账号叫 `NEWOWNER`：
 
 1. **复制仓库**：本仓库，以及上表里的 `mihomo`、`RHCloud-service`、`sysproxy-rs`、`tauri-plugin-mihomo`、`tracing-estuary`、`muda`。所有分支和标签都要推，锁定的 commit 必须在某个分支上。
-2. **复制 release 文件**：`RHCloud1/mihomo` 的 `v1.19.35`、`alpha-148bb6b`，`RHCloud1/RHCloud` 的 `build-deps`，`RHCloud1/RHCloud-service` 的 `v2.7.7`。release 不会跟着仓库一起复制，要单独下载再上传。
+2. **复制 release 文件**：`RHCloud1/mihomo` 的 `v1.19.36`，`RHCloud1/RHCloud` 的 `build-deps`，`RHCloud1/RHCloud-service` 的 `v2.7.7`。release 不会跟着仓库一起复制，要单独下载再上传。
 3. **改地址**：把下面文件里的 `RHCloud1` 换成 `NEWOWNER`：
    - `scripts/prebuild.mjs`（内核、规则、插件）
    - `scripts/service-release.mjs`（TUN 服务程序）
@@ -46,17 +50,18 @@
    - `src-tauri/tauri.conf.json`（自动更新地址）
    - `README.md`（下载链接）
 4. **RHCloud-service 那边也要改**，见它自己的 RHCLOUD-FORK.md。
-5. 检查有没有漏改：`git grep -n -i rhcloud1`
+5. **设置加密变量** `RHCLOUD_ENTRY`（见上），它不会跟着仓库复制。
+6. 检查有没有漏改：`git grep -n -i rhcloud1`
 
-客户端连接的面板域名（`src/rhcloud/api.ts`）和仓库位置无关，不用改。
+客户端连接的面板域名（`src/rhcloud/domains.ts`）和发卡站地址（`src/rhcloud/request.ts`）和仓库位置无关，不用改。
 
 ## 升级 mihomo 内核
 
 内核版本写死在 `scripts/prebuild.mjs` 里，不会自动跟随最新版。要升级时：
 
 1. 把原作者的新分支和标签推到 `RHCloud1/mihomo`（不要用 GitHub 页面的 Sync fork）。
-2. 从 MetaCubeX 下载新版 `mihomo-windows-amd64-v2-<版本>.zip`，核对 sha256 后上传到 `RHCloud1/mihomo` 的同名 release（alpha 用 `alpha-<commit>` 作 release 名，目标指向该 commit）。
-3. 修改 `META_VERSION` / `META_ALPHA_VERSION`，提交后打包。
+2. 从 MetaCubeX 下载新版 `mihomo-windows-amd64-v2-<版本>.zip`，核对 sha256 后上传到 `RHCloud1/mihomo` 的同名 release。
+3. 修改 `META_VERSION`，提交后打包。
 
 规则库要更新时，下载新文件替换 `build-deps` release 里的同名文件，并更新 `SHA256SUMS.txt`。
 
@@ -71,6 +76,10 @@
 | 订阅下载限制 4 MiB | `884aa246` | 原样 |
 | REALITY `short-id` 像 `1234e123` 时不再被读成数字 | `87d9f959` + `a7981195` | 取最终结果，只改 `help.rs` |
 | 普通 Windows 用户开不了开机自启 | `9c348647` | 自己写的精简版：计划任务创建失败时改写当前用户的启动项（`RHCloud Auto Launch`）；安装器清理部分照搬 |
+| 不再打包 alpha 内核 | `70e55ee3` | 自己改的（v2.6.0 之后的开发分支）：安装包小约 25 MB，选过 alpha 的旧设置自动改回正式版，安装时清掉旧文件 |
+| 测速的超时计时器用完就清掉；节点名和组名拼接后不会再撞到一起 | `59c42892` | 只取 `delay.ts` 部分 |
+
+2026-12-24 检查过 v2.6.0 之后的 62 个开发提交，其余都是我们没用到的界面、Tailscale 和 macOS 部分，没有采用。
 
 ## 改动记录与回退
 
@@ -81,5 +90,10 @@
 | 2026-12-22 | `807fb359` | mihomo 升级到 v1.19.35 | 已编译（运行 51188340129），未实测 |
 | 2026-12-22 | `e91056d7` | 上表的 5 个修复 | 已编译（运行 51188340129），未实测 |
 | 2026-12-22 | `d34578ab` | 1.0.8 界面动效，样式集中在 `src/rhcloud/motion.scss` | 已编译（运行 51188340129），未在 Windows 上看过 |
+| 2026-12-24 | `989fdca5` | mihomo 升级到 v1.19.36，不再打包 alpha 内核，两处测速修复 | 未构建 |
+| 2026-12-24 | `77169211` | 专用入口、下载订阅先走专用入口、登录信息加密存储 | 未构建；入口部分单独编译和联网测过 |
+| 2026-12-24 | `5ff8061f` | 1.0.9 界面：套餐、账户、注册、礼品卡充值 | 未构建；单元测试和页面截图检查过 |
 
-三个提交互不依赖，可以单独回退。
+- 1.0.8 的三个提交互不依赖，可以单独回退。
+- 1.0.9 的界面依赖它前一个提交：要回退 `77169211`，先回退 `5ff8061f`。
+- 从 1.0.9 退回 1.0.8 要重新登录一次，旧版读不了加密的登录信息。
