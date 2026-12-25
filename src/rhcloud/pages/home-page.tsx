@@ -261,7 +261,7 @@ const ConnectionCard = () => {
         />
         <SwitchRow
           title="TUN 模式"
-          description="接管全部应用的流量，首次开启需要安装服务"
+          description="接管全部应用的流量"
           checked={tunOn}
           onChange={(value) => void setTun(value)}
         />

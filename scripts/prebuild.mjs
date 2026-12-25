@@ -150,8 +150,8 @@ function clashMeta() {
   const isWin = platform === 'win32'
   const urlExt = isWin ? 'zip' : 'gz'
   return {
-    name: 'verge-mihomo',
-    targetFile: `verge-mihomo-${SIDECAR_HOST}${isWin ? '.exe' : ''}`,
+    name: 'rhcloud-mihomo',
+    targetFile: `rhcloud-mihomo-${SIDECAR_HOST}${isWin ? '.exe' : ''}`,
     exeFile: `${name}${isWin ? '.exe' : ''}`,
     zipFile: `${name}-${META_VERSION}.${urlExt}`,
     downloadURL: `${META_URL_PREFIX}/${META_VERSION}/${name}-${META_VERSION}.${urlExt}`,
@@ -537,7 +537,7 @@ const CORE_HASHES_NSH = path.join(
   'core-hashes.nsh',
 )
 async function resolveCoreHashes() {
-  const sidecar = path.join(SIDECAR_DIR, `verge-mihomo-${SIDECAR_HOST}.exe`)
+  const sidecar = path.join(SIDECAR_DIR, `rhcloud-mihomo-${SIDECAR_HOST}.exe`)
   const digest = createHash('sha256')
     .update(await fsp.readFile(sidecar))
     .digest('hex')
@@ -584,7 +584,7 @@ const resolveUnSetDnsScript = () =>
 
 const tasks = [
   {
-    name: 'verge-mihomo',
+    name: 'rhcloud-mihomo',
     func: () => resolveSidecar(clashMeta()),
     retry: 5,
   },

@@ -1,5 +1,5 @@
 {
-  "version": "1.0.10",
+  "version": "1.0.11",
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "bundle": {
     "active": true,
@@ -14,7 +14,7 @@
     ],
     "resources": ["resources"],
     "publisher": "RHCloud",
-    "externalBin": ["sidecar/verge-mihomo"],
+    "externalBin": ["sidecar/rhcloud-mihomo"],
     "copyright": "GNU General Public License v3.0",
     "category": "Utility",
     "shortDescription": "RHCloud",

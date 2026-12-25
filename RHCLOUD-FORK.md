@@ -11,6 +11,8 @@
 - 名称、图标、托盘图标换成 RHCloud；只打 Windows 包（`.github/workflows/rhcloud-windows.yml`，原版其他工作流都已停用）。
 - TUN 服务换成自己改名后的 `RHCloud1/RHCloud-service`，不会和电脑上的官方 Clash Verge 冲突。
 - 数据文件夹是自己的 `%APPDATA%\cc.rhcloud.desktop`（`src-tauri/src/utils/dirs.rs` 的 `APP_ID`）。1.0.9 及以前和官方 Clash Verge 共用一个文件夹；升级后第一次启动会把登录信息和 5 项设置搬过来（`src-tauri/src/rhcloud/home.rs`），订阅重新下载，旧文件夹不删。
+- 内核程序叫 `rhcloud-mihomo.exe`，1.0.10 及以前叫 `verge-mihomo.exe`，和官方 Clash Verge 同名，两个软件同时开时会互相拒绝启动内核。
+- 安装程序直接装好 TUN 服务（`src-tauri/packages/windows/installer.nsi`），装不上也不影响安装；卸载时一起删除。安装和卸载都不再结束 Clash Verge 的内核。
 - 去掉了原版启动时检查和安装更新的部分（`src-tauri/src/core/updater.rs`）。
 - 安装界面的图片由 `branding/installer-images.py` 从 logo 生成，换 logo 后重新运行一次。
 
@@ -22,8 +24,8 @@
 | 规则库 country.mmdb、GeoLite2-ASN.mmdb、geosite.dat、geoip.dat | MetaCubeX/meta-rules-dat | `RHCloud1/RHCloud` release `build-deps` | `scripts/prebuild.mjs` |
 | enableLoopback.exe | Kuingsmile/uwp-tool | `RHCloud1/RHCloud` release `build-deps` | `scripts/prebuild.mjs` |
 | NSIS 服务插件 | nsis.sourceforge.io | `RHCloud1/RHCloud` release `build-deps` | `scripts/prebuild.mjs` |
-| TUN 服务程序 | clash-verge-rev/clash-verge-service-ipc | `RHCloud1/RHCloud-service` release `v2.7.7` | `scripts/service-release.mjs` |
-| TUN 服务代码库 | 同上 | `RHCloud1/RHCloud-service` 标签 `rhcloud-2.7.7.1` | `src-tauri/Cargo.toml` + `Cargo.lock` |
+| TUN 服务程序 | clash-verge-rev/clash-verge-service-ipc | `RHCloud1/RHCloud-service` release `v2.7.8` | `scripts/service-release.mjs` |
+| TUN 服务代码库 | 同上 | `RHCloud1/RHCloud-service` 标签 `rhcloud-2.7.8` | `src-tauri/Cargo.toml` + `Cargo.lock` |
 | Rust 依赖 sysproxy | clash-verge-rev/sysproxy-rs | `RHCloud1/sysproxy-rs` | `src-tauri/Cargo.toml` + `Cargo.lock` |
 | Rust 依赖 tauri-plugin-mihomo | clash-verge-rev/tauri-plugin-mihomo | `RHCloud1/tauri-plugin-mihomo` | `src-tauri/Cargo.toml` + `Cargo.lock` |
 | Rust 依赖 tracing-estuary | Tunglies/tracing-estuary | `RHCloud1/tracing-estuary` | `Cargo.toml` + `Cargo.lock` |
@@ -44,7 +46,7 @@
 假设新账号叫 `NEWOWNER`：
 
 1. **复制仓库**：本仓库，以及上表里的 `mihomo`、`RHCloud-service`、`sysproxy-rs`、`tauri-plugin-mihomo`、`tracing-estuary`、`muda`。所有分支和标签都要推，锁定的 commit 必须在某个分支上。
-2. **复制 release 文件**：`RHCloud1/mihomo` 的 `v1.19.36`，`RHCloud1/RHCloud` 的 `build-deps`，`RHCloud1/RHCloud-service` 的 `v2.7.7`。release 不会跟着仓库一起复制，要单独下载再上传。
+2. **复制 release 文件**：`RHCloud1/mihomo` 的 `v1.19.36`，`RHCloud1/RHCloud` 的 `build-deps`，`RHCloud1/RHCloud-service` 的 `v2.7.8`。release 不会跟着仓库一起复制，要单独下载再上传。
 3. **改地址**：把下面文件里的 `RHCloud1` 换成 `NEWOWNER`：
    - `scripts/prebuild.mjs`（内核、规则、插件）
    - `scripts/service-release.mjs`（TUN 服务程序）
@@ -98,6 +100,7 @@
 | 2026-12-24 | `5ff8061f` | 1.0.9 界面：套餐、账户、注册、礼品卡充值 | 已编译（运行 51743833484）；单元测试和页面截图检查过，Windows 上未实测 |
 | 2026-12-25 | `d6a5819a` | 1.0.10：独立数据文件夹、去掉更新弹窗、安装界面图片、卸载时不再动 Clash Verge 的快捷方式和注册表 | 已编译（运行 51765365815，测试版 v1.0.10），Windows 上未实测 |
 | 2026-12-25 | `5a55514b` | 1.0.10：专用入口 3 秒没收到完整回复就换新连接再要一次（下单等只能发一次的请求除外），日志会写订阅是不是从专用入口下载的、用了多久 | 已编译（运行 51765365815，测试版 v1.0.10），Windows 上未实测 |
+| 2026-12-25 | 标题为 `feat: own core name, TUN service set up by the installer; 1.0.11` 的提交 | 1.0.11：内核改名、安装时默认装好 TUN 服务。配套 RHCloud-service 2.7.8，要一起回退 | 未编译 |
 
 - 1.0.8 的三个提交互不依赖，可以单独回退。
 - 1.0.9 的界面依赖它前一个提交：要回退 `77169211`，先回退 `5ff8061f`。

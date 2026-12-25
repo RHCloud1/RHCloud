@@ -117,12 +117,12 @@ export async function ensureDevelopmentService({
     '--prepare-install',
     '--ensure',
     '--core',
-    `verge-mihomo${extension}`,
+    `rhcloud-mihomo${extension}`,
     join(
       repositoryRoot,
       'src-tauri',
       'sidecar',
-      `verge-mihomo-${host}${extension}`,
+      `rhcloud-mihomo-${host}${extension}`,
     ),
   ]
   await run(installer, args)
