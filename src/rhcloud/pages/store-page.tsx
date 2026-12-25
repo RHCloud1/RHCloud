@@ -312,7 +312,8 @@ const StorePage = () => {
         title="套餐"
         actions={
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            {loading && <CircularProgress size={18} />}
+            {/* With plans on screen they are refreshed silently. */}
+            {loading && plans.length === 0 && <CircularProgress size={18} />}
             {periods.length > 1 && period && (
               <Segmented
                 label="付款周期"

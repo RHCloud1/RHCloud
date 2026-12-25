@@ -188,6 +188,8 @@ const AccountPage = () => {
 
   const hasPlan = info !== null && (info.planId > 0 || Boolean(info.planName))
   const failed = error && !loading
+  // With everything on screen it is refreshed silently.
+  const waiting = loading && (!account || !orders || Boolean(error))
 
   return (
     <>
@@ -195,7 +197,7 @@ const AccountPage = () => {
         title="账户"
         actions={
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            {(loading || working) && <CircularProgress size={18} />}
+            {(waiting || working) && <CircularProgress size={18} />}
             <span style={{ fontSize: 14, color: t.text2 }}>
               {storage.session?.email ?? ''}
             </span>
@@ -260,10 +262,10 @@ const AccountPage = () => {
               .map((order) => <OrderRow key={order.tradeNo} order={order} />)
           ) : (
             <div style={{ paddingBottom: 12, fontSize: 14, color: t.text2 }}>
-              {loading
-                ? '正在获取订单…'
-                : orders
-                  ? '还没有订单'
+              {orders
+                ? '还没有订单'
+                : loading
+                  ? '正在获取订单…'
                   : '暂时无法获取订单'}
             </div>
           )}
