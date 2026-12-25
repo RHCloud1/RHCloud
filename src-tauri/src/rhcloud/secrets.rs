@@ -1,18 +1,27 @@
 //! Keeps what must not lie around in plain text: the signed-in account and an unpaid order.
 //! The content is up to the frontend; only the Windows user who saved it can read it.
 
+use super::home;
 use crate::utils::dirs;
 use anyhow::Result;
 use clash_verge_logging::{Type, logging};
 use std::{io::ErrorKind, path::PathBuf};
 
 fn file() -> Result<PathBuf> {
-    Ok(dirs::app_home_dir()?.join("rhcloud.dat"))
+    Ok(dirs::app_home_dir()?.join(home::SECRETS_FILE))
 }
 
 /// `None` when there is nothing, or nothing that can be read here (copied from another computer).
 pub fn load() -> Result<Option<String>> {
-    let sealed = match std::fs::read(file()?) {
+    let file = file()?;
+    if !file.exists()
+        && let Some(previous) = home::shared_file(home::SECRETS_FILE)
+        && let Err(error) = std::fs::rename(previous, &file)
+        && error.kind() != ErrorKind::NotFound
+    {
+        logging!(warn, Type::File, "saved account can't be taken over: {error}");
+    }
+    let sealed = match std::fs::read(file) {
         Ok(sealed) => sealed,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.into()),

@@ -27,7 +27,7 @@ import {
 import { resetGift, resumeGiftOrder } from './gift-model'
 import { hasFreshSession, storage } from './storage'
 import { resetStore } from './store-model'
-import { signOut } from './sync'
+import { hasProfile, signOut } from './sync'
 
 const AUTO_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000
 const RETURN_RELOAD_MS = 10_000
@@ -65,17 +65,17 @@ export const useExpiredSession = () => {
 /** Keeps the profile fresh: syncs on start when stale or missing, then daily. */
 export const useAutoSync = () => {
   useEffect(() => {
-    const check = () => {
+    const check = async () => {
       if (!hasFreshSession()) return
-      const due =
-        !storage.profileUid ||
-        Date.now() - storage.lastSyncAt > AUTO_SYNC_INTERVAL_MS
-      if (due) void runSync()
       void updateDomainStatusIfDue()
+      const due =
+        Date.now() - storage.lastSyncAt > AUTO_SYNC_INTERVAL_MS ||
+        !(await hasProfile().catch(() => true))
+      if (due) void runSync()
     }
-    check()
+    void check()
     void resumeGiftOrder()
-    const timer = window.setInterval(check, 5 * 60 * 1000)
+    const timer = window.setInterval(() => void check(), 5 * 60 * 1000)
     return () => window.clearInterval(timer)
   }, [])
 }

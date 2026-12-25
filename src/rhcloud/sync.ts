@@ -134,6 +134,14 @@ const findProfile = async (url: string) => {
   return { item, current }
 }
 
+/** Not on the first start with a new data folder, as after the update from 1.0.9. */
+export const hasProfile = async () => {
+  const uid = storage.profileUid
+  if (!uid) return false
+  const { items } = await getProfiles()
+  return (items ?? []).some((item) => item.uid === uid)
+}
+
 /** Imports or refreshes the single RHCloud profile and makes it the active one. */
 const applyProfile = async (url: string) => {
   let { item, current } = await findProfile(url)

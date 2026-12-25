@@ -32,7 +32,7 @@ pub(crate) fn report_error(error: &anyhow::Error) {
 
     let _ = rfd::MessageDialog::new()
         .set_level(rfd::MessageLevel::Error)
-        .set_title("Clash Verge startup failed")
+        .set_title("RHCloud startup failed")
         .set_description(message)
         .set_buttons(rfd::MessageButtons::Ok)
         .show();

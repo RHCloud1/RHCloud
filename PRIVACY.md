@@ -41,7 +41,7 @@ All application data lives in a single directory:
 
 | Platform | Location |
 | --- | --- |
-| Windows | `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev` |
+| Windows | `%APPDATA%\cc.rhcloud.desktop` |
 | macOS | `~/Library/Application Support/io.github.clash-verge-rev.clash-verge-rev` |
 | Linux | `$XDG_DATA_HOME/io.github.clash-verge-rev.clash-verge-rev` (usually `~/.local/share/…`) |
 

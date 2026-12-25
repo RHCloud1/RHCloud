@@ -461,7 +461,7 @@ async fn initialize_config_files() -> Result<()> {
     if let Ok(path) = dirs::verge_path()
         && !path.exists()
     {
-        let template = IVerge::template();
+        let template = crate::rhcloud::home::first_settings().await;
         help::save_yaml(&path, &template, Some("# Clash Verge"))
             .await
             .map_err(|e| anyhow::anyhow!("Failed to create verge config: {}", e))?;

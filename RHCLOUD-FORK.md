@@ -10,6 +10,9 @@
 - 原版前端只改了入口：`src/pages/_routers.tsx`、`src/main.tsx`、`src/pages/_theme.tsx`、`src/index.html` 和中英文语言包。
 - 名称、图标、托盘图标换成 RHCloud；只打 Windows 包（`.github/workflows/rhcloud-windows.yml`，原版其他工作流都已停用）。
 - TUN 服务换成自己改名后的 `RHCloud1/RHCloud-service`，不会和电脑上的官方 Clash Verge 冲突。
+- 数据文件夹是自己的 `%APPDATA%\cc.rhcloud.desktop`（`src-tauri/src/utils/dirs.rs` 的 `APP_ID`）。1.0.9 及以前和官方 Clash Verge 共用一个文件夹；升级后第一次启动会把登录信息和 5 项设置搬过来（`src-tauri/src/rhcloud/home.rs`），订阅重新下载，旧文件夹不删。
+- 去掉了原版启动时检查和安装更新的部分（`src-tauri/src/core/updater.rs`）。
+- 安装界面的图片由 `branding/installer-images.py` 从 logo 生成，换 logo 后重新运行一次。
 
 **打包依赖（全部改到 RHCloud1）**
 
@@ -93,7 +96,9 @@
 | 2026-12-24 | `989fdca5` | mihomo 升级到 v1.19.36，不再打包 alpha 内核，两处测速修复 | 已编译（运行 51743833484，测试版 v1.0.9），未实测 |
 | 2026-12-24 | `77169211` | 专用入口、下载订阅先走专用入口、登录信息加密存储 | 已编译（运行 51743833484）；入口部分联网测过，Windows 上未实测 |
 | 2026-12-24 | `5ff8061f` | 1.0.9 界面：套餐、账户、注册、礼品卡充值 | 已编译（运行 51743833484）；单元测试和页面截图检查过，Windows 上未实测 |
+| 2026-12-25 | 提交标题以 `1.0.10` 结尾的那个 | 1.0.10：独立数据文件夹、去掉更新弹窗、安装界面图片、卸载时不再动 Clash Verge 的快捷方式和注册表 | 未编译 |
 
 - 1.0.8 的三个提交互不依赖，可以单独回退。
 - 1.0.9 的界面依赖它前一个提交：要回退 `77169211`，先回退 `5ff8061f`。
 - 从 1.0.9 退回 1.0.8 要重新登录一次，旧版读不了加密的登录信息。
+- 从 1.0.10 退回 1.0.9 也要重新登录一次，登录信息已经搬到新文件夹。

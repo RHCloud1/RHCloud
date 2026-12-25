@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { rhcloudRequest, updateProfile } from '@/services/cmds'
+import { getProfiles, rhcloudRequest, updateProfile } from '@/services/cmds'
 import { showNotice } from '@/services/notice-service'
 import { openExternalUrl } from '@/utils/open-external-url'
 
@@ -24,6 +24,7 @@ import {
   storeState,
   waitForGiftCard,
 } from './store-model'
+import { hasProfile } from './sync'
 
 vi.mock('@tauri-apps/plugin-http', () => ({
   fetch: vi.fn(async () => {
@@ -256,6 +257,14 @@ afterEach(async () => {
   await pass(60_000)
   vi.clearAllMocks()
   vi.useRealTimers()
+})
+
+describe('the subscription on this computer', () => {
+  it('is missed when the data folder is new', async () => {
+    expect(await hasProfile()).toBe(true)
+    vi.mocked(getProfiles).mockResolvedValueOnce({ items: [] })
+    expect(await hasProfile()).toBe(false)
+  })
 })
 
 describe('buying a plan', () => {
