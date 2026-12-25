@@ -2,6 +2,7 @@ import { showNotice } from '@/services/notice-service'
 
 import {
   AuthExpiredError,
+  LoginRefusedError,
   SubscriptionRequiredError,
   subscriptionStatus,
   type SubscriptionInfo,
@@ -20,8 +21,8 @@ interface CloudState {
   lastSyncAt: number
   syncing: boolean
   error: string
-  /** The panel no longer accepts the login; the layout then leads to the login page. */
-  expired: boolean
+  /** Why the panel no longer accepts the login; the layout then leads to the login page. */
+  expired: string
 }
 
 /** Every screen sees the same subscription and sync state. */
@@ -30,7 +31,7 @@ export const cloudState = createState<CloudState>({
   lastSyncAt: storage.lastSyncAt,
   syncing: false,
   error: '',
-  expired: false,
+  expired: '',
 })
 
 /** Takes over what a sign-in or sign-out has stored. */
@@ -39,12 +40,18 @@ export const reloadCloudState = () =>
     info: storage.subscription,
     lastSyncAt: storage.lastSyncAt,
     error: '',
-    expired: false,
+    expired: '',
   })
 
 /** What to tell the user about `error`; also notices when the login is over. */
 export const describeError = (error: unknown) => {
-  if (error instanceof AuthExpiredError) cloudState.set({ expired: true })
+  if (error instanceof AuthExpiredError)
+    cloudState.set({
+      expired:
+        error instanceof LoginRefusedError
+          ? error.message
+          : '登录已过期，请重新登录',
+    })
   return error instanceof Error ? error.message : String(error)
 }
 

@@ -9,7 +9,7 @@ import {
 import { showNotice } from '@/services/notice-service'
 import { openExternalUrl } from '@/utils/open-external-url'
 
-import { cloudState, refreshInfo } from './cloud-state'
+import { cloudState, refreshInfo, runSync } from './cloud-state'
 import {
   closeGiftCard,
   giftState,
@@ -63,6 +63,9 @@ const createServer = () => {
     balance: 0,
     planId: 0,
     link: 'token',
+    /** What the panel answers to a login; empty when it accepts it. */
+    loginAnswer: '',
+    signedOut: false,
     orders: [] as any[],
     methods: [] as any[],
     gift: null as any,
@@ -87,17 +90,25 @@ const createServer = () => {
         discount: null,
       },
     }),
-    '/api/v1/user/getSubscribe': () => ({
-      data: {
-        plan_id: server.planId,
-        plan: { name: 'VIP1' },
-        subscribe_url: `https://cad.rhcloud.cc/s/${server.link}`,
-        u: 0,
-        d: 0,
-        transfer_enable: 100,
-        expired_at: null,
-      },
-    }),
+    '/api/v1/passport/auth/login': () => {
+      if (server.loginAnswer) return fail(server.loginAnswer)
+      server.signedOut = false
+      return { data: { auth_data: 'new token' } }
+    },
+    '/api/v1/user/getSubscribe': () =>
+      server.signedOut
+        ? { status: 403, message: '未登录或登陆已过期' }
+        : {
+            data: {
+              plan_id: server.planId,
+              plan: { name: 'VIP1' },
+              subscribe_url: `https://cad.rhcloud.cc/s/${server.link}`,
+              u: 0,
+              d: 0,
+              transfer_enable: 100,
+              expired_at: null,
+            },
+          },
     '/api/v1/user/plan/fetch': () => ({
       data: [{ id: 3, name: 'VIP1', month_price: 2500, renew: true }],
     }),
@@ -295,6 +306,31 @@ describe('the subscription on this computer', () => {
     server.link = 'again'
     await lookAgain()
     expect(cloudState.get().error).toBe('')
+  })
+
+  it('ends the session only when the panel refuses the saved password', async () => {
+    const session = { email: EMAIL, token: 'token', loginAt: Date.now() }
+    const lookAgain = async () => {
+      server.signedOut = true
+      storage.session = { ...session, password: 'saved' }
+      cloudState.set({ expired: '' })
+      markOutdated()
+      await runSync()
+      return cloudState.get().expired
+    }
+    expect(await lookAgain()).toBe('')
+    expect(cloudState.get().error).toBe('')
+
+    server.loginAnswer = '服务器出错了'
+    expect(await lookAgain()).toBe('')
+    expect(cloudState.get().error).toBe('服务器出错了')
+
+    server.loginAnswer = '邮箱或密码错误'
+    expect(await lookAgain()).toBe('登录已失效，请用新密码重新登录')
+
+    server.loginAnswer = '该账户已被停止使用'
+    expect(await lookAgain()).toBe('该账户已被停止使用')
+    cloudState.set({ expired: '', error: '' })
   })
 
   it('is downloaded without asking for the plan again right after that', async () => {

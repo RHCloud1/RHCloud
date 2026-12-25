@@ -1,8 +1,21 @@
 import { activeBaseUrl, isKnownPanelUrl, normalizeKnownUrl } from './domains'
 import { failure, toNumber } from './json'
-import { ApiError, ask, AuthExpiredError, UnconfirmedError } from './request'
+import {
+  ApiError,
+  ask,
+  AuthExpiredError,
+  LoginRefusedError,
+  NETWORK_ERROR,
+  UnconfirmedError,
+} from './request'
 
-export { ApiError, AuthExpiredError, UnconfirmedError }
+export {
+  ApiError,
+  AuthExpiredError,
+  LoginRefusedError,
+  NETWORK_ERROR,
+  UnconfirmedError,
+}
 export { activeBaseUrl, isKnownPanelUrl, normalizeKnownUrl }
 export {
   checkLine,
@@ -168,5 +181,6 @@ export const clashSubscribeUrl = (subscribeUrl: string) => {
 export const panelUrls = {
   dashboard: () => `${activeBaseUrl()}/#/dashboard`,
   plan: () => `${activeBaseUrl()}/#/plan`,
+  ticket: () => `${activeBaseUrl()}/#/ticket`,
   forgetPassword: () => `${activeBaseUrl()}/#/forgetpassword`,
 }

@@ -35,12 +35,14 @@ const DOMAIN_STATUS_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000
 const DOMAIN_STATUS_RETRY_MS = 24 * 60 * 60 * 1000
 
 // The raw cause (timeouts, DNS, domain names) means nothing to users.
-const NETWORK_ERROR =
+export const NETWORK_ERROR =
   '无法连接 RHCloud 服务器，请检查网络后重试。如果已经开启代理，可以先断开再试。'
 const SHOP_ERROR = '暂时连不上发卡站，请稍后再试，或点「网页购买」。'
 
 export class ApiError extends Error {}
 export class AuthExpiredError extends ApiError {}
+/** The panel no longer takes the saved password; the message says why. */
+export class LoginRefusedError extends AuthExpiredError {}
 /** Something was sent but its answer never arrived: it may or may not have taken effect. */
 export class UnconfirmedError extends ApiError {
   constructor() {

@@ -59,7 +59,7 @@ export const useExpiredSession = () => {
   const { expired, logout } = useCloud()
   useEffect(() => {
     if (!expired) return
-    void logout().then(() => showNotice.info('登录已过期，请重新登录'))
+    void logout().then(() => showNotice.info(expired, 8000))
   }, [expired, logout])
 }
 

@@ -15,6 +15,7 @@ import {
   ensureReachableBaseUrl,
   fetchSubscription,
   login,
+  LoginRefusedError,
   panelUrls,
   quickLoginUrl,
   register,
@@ -68,8 +69,19 @@ export const signUp = async (
   startSession(email, token, password, true)
 }
 
+/** Only what the panel says about the account counts: a server problem must not sign anyone out. */
+const loginRefusal = (error: unknown) => {
+  const message = error instanceof Error ? error.message : ''
+  if (message.includes('停止使用')) return new LoginRefusedError(message)
+  if (message.includes('密码错误'))
+    return new LoginRefusedError('登录已失效，请用新密码重新登录')
+  return error
+}
+
 const logInAgain = async (session: Session) => {
-  const token = await login(session.email, session.password)
+  const token = await login(session.email, session.password).catch((error) => {
+    throw loginRefusal(error)
+  })
   // Not after a sign-out, and with the password that may have been changed meanwhile.
   const current = storage.session
   if (current?.email === session.email)
@@ -111,7 +123,7 @@ const openInBrowser = async (link: () => string | Promise<string>) => {
 export const openForgotPassword = () => openInBrowser(panelUrls.forgetPassword)
 
 /** Opens a panel page in the browser, signed in when the panel hands out a login link. */
-export const openPanel = async (page: 'dashboard' | 'plan') => {
+export const openPanel = async (page: 'dashboard' | 'plan' | 'ticket') => {
   await openInBrowser(() =>
     withFreshToken((token) => quickLoginUrl(token, page)).catch(() =>
       panelUrls[page](),

@@ -10,7 +10,7 @@ import { showNotice } from '@/services/notice-service'
 import parseTraffic from '@/utils/parse-traffic'
 
 import { loadAccount } from '../account-model'
-import { subscriptionMessage } from '../api'
+import { NETWORK_ERROR, subscriptionMessage } from '../api'
 import {
   Button,
   Card,
@@ -28,6 +28,7 @@ import {
 } from '../hooks'
 import { storage } from '../storage'
 import { loadStore } from '../store-model'
+import { openPanel } from '../sync'
 import {
   BRAND_BLUE,
   BRAND_GRADIENT,
@@ -413,6 +414,17 @@ const AccountCard = () => {
             style={{ fontSize: 13, color: t.bad }}
           >
             同步失败：{error}
+            {error !== NETWORK_ERROR && (
+              <>
+                {' 重试还不行，请到官网'}
+                <LinkButton
+                  onClick={() => void openPanel('ticket')}
+                  style={{ fontSize: 13 }}
+                >
+                  提交工单
+                </LinkButton>
+              </>
+            )}
           </div>
         )
       )}
