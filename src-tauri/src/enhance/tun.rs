@@ -48,6 +48,12 @@ pub fn use_tun(mut config: Mapping, enable: bool) -> Mapping {
         revise!(config, "dns", dns_val);
     }
 
+    // mihomo's default adapter name is the same for a Clash Verge on this computer.
+    #[cfg(target_os = "windows")]
+    if !tun_val.contains_key(Value::from("device")) {
+        revise!(tun_val, "device", "RHCloud");
+    }
+
     revise!(tun_val, "enable", enable);
     revise!(config, "tun", tun_val);
 

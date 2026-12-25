@@ -12,6 +12,7 @@
 - TUN 服务换成自己改名后的 `RHCloud1/RHCloud-service`，不会和电脑上的官方 Clash Verge 冲突。
 - 数据文件夹是自己的 `%APPDATA%\cc.rhcloud.desktop`（`src-tauri/src/utils/dirs.rs` 的 `APP_ID`）。1.0.9 及以前和官方 Clash Verge 共用一个文件夹；升级后第一次启动会把登录信息和 5 项设置搬过来（`src-tauri/src/rhcloud/home.rs`），订阅重新下载，旧文件夹不删。
 - 内核程序叫 `rhcloud-mihomo.exe`，1.0.10 及以前叫 `verge-mihomo.exe`，和官方 Clash Verge 同名，两个软件同时开时会互相拒绝启动内核。
+- TUN 虚拟网卡叫 `RHCloud`（`src-tauri/src/enhance/tun.rs`）。不指定时内核用默认名 `Meta`，和 Clash Verge 的是同一块网卡。
 - 安装程序直接装好 TUN 服务（`src-tauri/packages/windows/installer.nsi`），装不上也不影响安装；卸载时一起删除。安装和卸载都不再结束 Clash Verge 的内核。
 - 去掉了原版启动时检查和安装更新的部分（`src-tauri/src/core/updater.rs`）。
 - 安装界面的图片由 `branding/installer-images.py` 从 logo 生成，换 logo 后重新运行一次。
@@ -100,7 +101,7 @@
 | 2026-12-24 | `5ff8061f` | 1.0.9 界面：套餐、账户、注册、礼品卡充值 | 已编译（运行 51743833484）；单元测试和页面截图检查过，Windows 上未实测 |
 | 2026-12-25 | `d6a5819a` | 1.0.10：独立数据文件夹、去掉更新弹窗、安装界面图片、卸载时不再动 Clash Verge 的快捷方式和注册表 | 已编译（运行 51765365815，测试版 v1.0.10），Windows 上未实测 |
 | 2026-12-25 | `5a55514b` | 1.0.10：专用入口 3 秒没收到完整回复就换新连接再要一次（下单等只能发一次的请求除外），日志会写订阅是不是从专用入口下载的、用了多久 | 已编译（运行 51765365815，测试版 v1.0.10），Windows 上未实测 |
-| 2026-12-25 | `ce7e32f2` | 1.0.11：内核改名、安装时默认装好 TUN 服务。配套 RHCloud-service 2.7.8，要一起回退 | 未编译 |
+| 2026-12-25 | `ce7e32f2` | 1.0.11：内核改名、安装时默认装好 TUN 服务。随后的提交给 TUN 网卡单独起名。配套 RHCloud-service 2.7.8，要一起回退 | 未编译 |
 
 - 1.0.8 的三个提交互不依赖，可以单独回退。
 - 1.0.9 的界面依赖它前一个提交：要回退 `77169211`，先回退 `5ff8061f`。
