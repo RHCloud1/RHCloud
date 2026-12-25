@@ -8,7 +8,7 @@
 
 ## 下载安装
 
-到 [Releases](https://github.com/RHCloud1/RHCloud/releases/latest) 下载最新的 `RHCloud-<版本>-x64-setup.exe`，双击安装。
+到 [Releases](https://github.com/RHCloud1/RHCloud/releases/latest) 下载最新的 `RHCloud-<版本>-x64-s-setup.exe`，双击安装。
 
 - 支持 Windows 10 / 11（64 位）。
 - 安装包没有数字签名，Windows 可能提示"已保护你的电脑"，点 **更多信息 → 仍要运行**。
