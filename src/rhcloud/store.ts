@@ -53,8 +53,6 @@ export interface Plan {
   name: string
   features: Feature[]
   trafficGb: number
-  /** Mbps, 0 = no limit. */
-  speedLimit: number
   /** 0 = no limit. */
   deviceLimit: number
   /** Only the periods that are offered. */
@@ -371,7 +369,6 @@ export const parsePlan = (json: Record<string, any>): Plan => {
         ? parseFeatures(json.content).filter((it) => !onlyOpensGiftShop(it))
         : [],
     trafficGb: toInt(json.transfer_enable),
-    speedLimit: toInt(json.speed_limit),
     deviceLimit: toInt(json.device_limit),
     prices,
     // Free slots, null without a limit, or a "sold out" text.
