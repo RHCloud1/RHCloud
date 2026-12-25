@@ -29,11 +29,34 @@ export const markOutdated = () => {
   changes += 1
 }
 
+/** Knows whether what was loaded is recent enough to go on with it. */
+export const createAge = () => {
+  let seen = -1
+  let loadedAt = 0
+  return {
+    /** Call it before loading, and what it returns once that has worked. */
+    start: () => {
+      const before = changes
+      const startedAt = Date.now()
+      return () => {
+        seen = before
+        loadedAt = startedAt
+      }
+    },
+    isRecent: () => seen === changes && Date.now() - loadedAt <= RECENT_MS,
+    expire: () => {
+      seen = -1
+    },
+  }
+}
+
 export interface Reloader {
   /** After a change, which may concern what the other pages show as well. */
   (): Promise<void>
   /** For a page that opens or comes back into view. */
   ifOutdated: () => Promise<void>
+  /** The next `ifOutdated` loads in any case. */
+  expire: () => void
 }
 
 /**
@@ -41,11 +64,11 @@ export interface Reloader {
  * may already be outdated. `load` tells whether it got everything.
  */
 export const createReloader = (load: () => Promise<boolean>): Reloader => {
+  const age = createAge()
   let running = false
   let again = false
-  let seen = -1
-  let startedAt = 0
-  let loadedAt = 0
+  let triedAt = 0
+  let triedAfter = -1
 
   const run = async () => {
     if (running) {
@@ -56,26 +79,31 @@ export const createReloader = (load: () => Promise<boolean>): Reloader => {
     try {
       do {
         again = false
-        seen = changes
-        startedAt = Date.now()
-        if (await load()) loadedAt = startedAt
+        triedAt = Date.now()
+        triedAfter = changes
+        const done = age.start()
+        if (await load()) done()
       } while (again)
     } finally {
       running = false
     }
   }
 
-  const isOutdated = () => {
-    if (seen !== changes) return true
-    const now = Date.now()
-    return now - loadedAt > RECENT_MS && now - startedAt > RETRY_MS
-  }
+  const isDue = () =>
+    !age.isRecent() &&
+    (triedAfter !== changes || Date.now() - triedAt > RETRY_MS)
 
   return Object.assign(
     () => {
       markOutdated()
       return run()
     },
-    { ifOutdated: async () => (isOutdated() ? run() : undefined) },
+    {
+      ifOutdated: async () => (isDue() ? run() : undefined),
+      expire: () => {
+        age.expire()
+        triedAfter = -1
+      },
+    },
   )
 }

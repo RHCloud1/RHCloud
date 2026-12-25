@@ -9,6 +9,7 @@ import { useVisibility } from '@/hooks/use-visibility'
 import { showNotice } from '@/services/notice-service'
 import parseTraffic from '@/utils/parse-traffic'
 
+import { loadAccount } from '../account-model'
 import { subscriptionMessage } from '../api'
 import {
   Button,
@@ -26,6 +27,7 @@ import {
   useNodeGroups,
 } from '../hooks'
 import { storage } from '../storage'
+import { loadStore } from '../store-model'
 import {
   BRAND_BLUE,
   BRAND_GRADIENT,
@@ -301,6 +303,8 @@ const AccountCard = () => {
 
   const onSync = async () => {
     if (await sync()) showNotice.success('订阅已更新')
+    loadStore.expire()
+    loadAccount.expire()
   }
 
   return (

@@ -22,7 +22,7 @@ import {
   SubscriptionRequiredError,
   type SubscriptionInfo,
 } from './api'
-import { markOutdated } from './state'
+import { createAge, markOutdated } from './state'
 import { hasFreshSession, storage, type Session } from './storage'
 
 export const PROFILE_NAME = 'RHCloud'
@@ -121,12 +121,20 @@ export const openPanel = async (page: 'dashboard' | 'plan') => {
   markOutdated()
 }
 
+const infoAge = createAge()
+
 export const refreshSubscriptionInfo = () =>
   withFreshToken(async (token) => {
+    const done = infoAge.start()
     const info = await fetchSubscription(token)
     storage.subscription = info
+    done()
     return info
   })
+
+/** The plan if the panel has just reported it, otherwise null. */
+export const recentSubscriptionInfo = () =>
+  infoAge.isRecent() ? storage.subscription : null
 
 const findProfile = async (url: string) => {
   const { items = [], current } = await getProfiles()
@@ -174,14 +182,29 @@ const applyProfile = async (url: string) => {
   }
 }
 
-/** Fetches plan info, refuses unusable subscriptions, then imports the Clash Meta profile. */
-export const syncSubscription = async (): Promise<SubscriptionInfo> => {
-  const info = await refreshSubscriptionInfo()
-  const status = subscriptionStatus(info)
-  if (status !== 'active') throw new SubscriptionRequiredError(info, status)
+const downloadProfile = async (info: SubscriptionInfo) => {
   await applyProfile(clashSubscribeUrl(info.subscribeUrl))
   storage.lastSyncAt = Date.now()
   return info
+}
+
+/**
+ * Imports the Clash Meta profile, or refuses when the subscription is unusable. A plan that was
+ * seen active a moment ago is not asked for again.
+ */
+export const syncSubscription = async (): Promise<SubscriptionInfo> => {
+  const known = recentSubscriptionInfo()
+  if (known && subscriptionStatus(known) === 'active') {
+    try {
+      return await downloadProfile(known)
+    } catch {
+      // The link may have been replaced on another device since: ask for the current one.
+    }
+  }
+  const info = await refreshSubscriptionInfo()
+  const status = subscriptionStatus(info)
+  if (status !== 'active') throw new SubscriptionRequiredError(info, status)
+  return downloadProfile(info)
 }
 
 export const signOut = async () => {

@@ -12,6 +12,7 @@ import {
   resetGift,
   resumeGiftOrder,
 } from './gift-model'
+import { markOutdated } from './state'
 import { storage } from './storage'
 import { PERIODS } from './store'
 import {
@@ -24,7 +25,7 @@ import {
   storeState,
   waitForGiftCard,
 } from './store-model'
-import { hasProfile } from './sync'
+import { hasProfile, syncSubscription } from './sync'
 
 vi.mock('@tauri-apps/plugin-http', () => ({
   fetch: vi.fn(async () => {
@@ -260,6 +261,32 @@ afterEach(async () => {
 })
 
 describe('the subscription on this computer', () => {
+  it('is downloaded without asking for the plan again right after that', async () => {
+    const asked = () => count(server, '/api/v1/user/getSubscribe')
+    server.planId = 3
+    markOutdated()
+    await syncSubscription()
+    expect(asked()).toBe(1)
+    await syncSubscription()
+    expect(asked()).toBe(1)
+    expect(updateProfile).toHaveBeenCalledTimes(2)
+
+    // Replaced on another device: the old link fails, the current one is asked for.
+    vi.mocked(updateProfile).mockRejectedValueOnce(new Error('403'))
+    await syncSubscription()
+    expect(asked()).toBe(2)
+    expect(updateProfile).toHaveBeenCalledTimes(4)
+
+    await pass(6 * 60_000)
+    await syncSubscription()
+    expect(asked()).toBe(3)
+
+    // A purchase, for example.
+    markOutdated()
+    await syncSubscription()
+    expect(asked()).toBe(4)
+  })
+
   it('is missed when the data folder is new', async () => {
     expect(await hasProfile()).toBe(true)
     vi.mocked(getProfiles).mockResolvedValueOnce({ items: [] })

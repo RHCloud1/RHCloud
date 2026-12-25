@@ -5,9 +5,13 @@ import {
   SubscriptionRequiredError,
   type SubscriptionInfo,
 } from './api'
-import { createState } from './state'
+import { createState, markOutdated } from './state'
 import { storage } from './storage'
-import { refreshSubscriptionInfo, syncSubscription } from './sync'
+import {
+  recentSubscriptionInfo,
+  refreshSubscriptionInfo,
+  syncSubscription,
+} from './sync'
 
 interface CloudState {
   info: SubscriptionInfo | null
@@ -74,10 +78,12 @@ export const runSync = () => {
 /** For when nodes or credentials have just changed: a sync that is already running may miss that. */
 export const resync = async () => {
   await syncPromise
+  markOutdated()
   return runSync()
 }
 
 export const refreshInfo = async () => {
+  if (recentSubscriptionInfo()) return
   try {
     cloudState.set({ info: await refreshSubscriptionInfo() })
   } catch (error) {
