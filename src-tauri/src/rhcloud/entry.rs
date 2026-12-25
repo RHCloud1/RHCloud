@@ -16,6 +16,7 @@ use reqwest::{
 use serde_yaml_ng::{Mapping, Value};
 use std::{
     net::{IpAddr, SocketAddr},
+    pin::pin,
     sync::{
         LazyLock,
         atomic::{AtomicU64, Ordering},
@@ -27,6 +28,8 @@ use tauri::Url;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(3);
 const RACE_TIMEOUT: Duration = Duration::from_secs(4);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
+/// Answers usually take less than one second.
+const PATIENCE: Duration = Duration::from_secs(3);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(40);
 const PAUSES: [Duration; 2] = [Duration::from_secs(60), Duration::from_secs(5 * 60)];
 
@@ -127,6 +130,7 @@ pub async fn request_once(request: &Request, probe_path: String) -> reqwest::Res
 pub async fn subscription(url: &Url, user_agent: Option<&str>, timeout: Duration) -> Option<HttpResponse> {
     let path = subscription_path(url)?;
     let user_agent = HeaderValue::from_str(user_agent.unwrap_or(DEFAULT_USER_AGENT)).ok()?;
+    let started = Instant::now();
     let response = attempt(&Request {
         method: Method::GET,
         path,
@@ -137,6 +141,12 @@ pub async fn subscription(url: &Url, user_agent: Option<&str>, timeout: Duration
     .await?;
     if response.status().is_success() && is_profile(response.text()) {
         HEALTH.lock().failures = 0;
+        logging!(
+            info,
+            Type::Network,
+            "subscription came through the own entry in {}ms",
+            started.elapsed().as_millis()
+        );
         return Some(response);
     }
     if is_gateway_error(response.status()) {
@@ -221,26 +231,54 @@ async fn attempt(request: &Request) -> Option<HttpResponse> {
         return None;
     }
     let link = link().await?;
-    match send(&link, request).await {
-        Ok(response) => return Some(response),
-        Err(error) => {
-            forget(&link).await;
-            if error.is_timeout() && !error.is_connect() {
-                failed("no answer in time");
-                return None;
+    let again = async {
+        // The address may no longer work, for example after switching networks.
+        forget(&link).await;
+        let link = self::link().await?;
+        match send(&link, request).await {
+            Ok(response) => Some(response),
+            Err(_) => {
+                forget(&link).await;
+                None
             }
         }
+    };
+    let response = first_answer(send(&link, request), again, request.timeout).await;
+    if response.is_none() {
+        failed("no answer");
+    } else if let Ok(mut slot) = LINK.try_lock() {
+        // Still the best one known when it was slow and the search for another was cut short.
+        slot.get_or_insert(link);
     }
-    // The address no longer works, for example after switching networks: look for another one, once.
-    let link = self::link().await?;
-    match send(&link, request).await {
-        Ok(response) => Some(response),
-        Err(_) => {
-            forget(&link).await;
-            failed("the connection keeps breaking");
-            None
+    response
+}
+
+/// Starts `again` when `first` fails, and also when it takes long: once a reply got lost on the way,
+/// its connection can need many seconds to deliver it.
+async fn first_answer<T, E>(
+    first: impl Future<Output = Result<T, E>>,
+    again: impl Future<Output = Option<T>>,
+    timeout: Duration,
+) -> Option<T> {
+    let mut first = pin!(first);
+    if let Ok(result) = tokio::time::timeout(PATIENCE, &mut first).await {
+        return match result {
+            Ok(answer) => Some(answer),
+            Err(_) => again.await,
+        };
+    }
+    let mut again = pin!(again);
+    let either = async {
+        tokio::select! {
+            Ok(answer) = &mut first => Some(answer),
+            Some(answer) = &mut again => Some(answer),
+            else => None,
         }
-    }
+    };
+    tokio::time::timeout(timeout.saturating_sub(PATIENCE), either)
+        .await
+        .ok()
+        .flatten()
 }
 
 async fn send(link: &Link, request: &Request) -> reqwest::Result<HttpResponse> {
@@ -362,12 +400,37 @@ fn failed(reason: &str) {
 #[cfg(test)]
 #[allow(clippy::expect_used, reason = "tests assert by panicking")]
 mod tests {
-    use super::{direct_rule, is_profile, subscription_path};
-    use std::net::IpAddr;
+    use super::{direct_rule, first_answer, is_profile, subscription_path};
+    use std::{future::pending, net::IpAddr, time::Duration};
     use tauri::Url;
 
     fn path_of(url: &str) -> Option<String> {
         subscription_path(&Url::parse(url).expect("valid url"))
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_lost_reply_does_not_hold_up_the_request() {
+        async fn after<T>(seconds: u64, answer: T) -> T {
+            tokio::time::sleep(Duration::from_secs(seconds)).await;
+            answer
+        }
+        let limit = Duration::from_secs(30);
+        let started = tokio::time::Instant::now();
+
+        let quick = first_answer(after(1, Ok::<_, ()>("first")), pending(), limit).await;
+        assert_eq!((quick, started.elapsed().as_secs()), (Some("first"), 1));
+
+        let lost = first_answer(after(16, Ok::<_, ()>("first")), after(1, Some("again")), limit).await;
+        assert_eq!((lost, started.elapsed().as_secs()), (Some("again"), 1 + 4));
+
+        let slow = first_answer(after(6, Ok::<_, ()>("first")), after(1, None), limit).await;
+        assert_eq!((slow, started.elapsed().as_secs()), (Some("first"), 5 + 6));
+
+        let broken = first_answer(after(0, Err::<&str, _>(())), after(1, Some("again")), limit).await;
+        assert_eq!((broken, started.elapsed().as_secs()), (Some("again"), 11 + 1));
+
+        let dead = first_answer(pending::<Result<&str, ()>>(), pending(), limit).await;
+        assert_eq!((dead, started.elapsed().as_secs()), (None, 12 + 30));
     }
 
     #[test]
