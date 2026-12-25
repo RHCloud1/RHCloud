@@ -1,7 +1,7 @@
 import { useLockFn } from 'ahooks'
 import { useEffect, useMemo, useState } from 'react'
 
-import { useGroupDelays } from '@/hooks/use-group-delays'
+import { useProxyDelayState } from '@/hooks/use-proxy-delay-state'
 import { useProxySelection } from '@/hooks/use-proxy-selection'
 import { useVerge } from '@/hooks/use-verge'
 import { useAppRefreshers } from '@/providers/app-data-context'
@@ -20,6 +20,34 @@ import { formatLatency, latencyColor, SIZE, useRhTokens } from '../theme'
 const memberType = (member: InteractableProxyMember) =>
   member.kind === 'node' ? member.node.type : member.group.type
 
+/** Follows its own node: the group's results are held back until the slowest node is done. */
+const NodeLatency = ({
+  member,
+  group,
+}: {
+  member: InteractableProxyMember
+  group: string
+}) => {
+  const t = useRhTokens()
+  const { delayValue } = useProxyDelayState(member, group)
+  const latency = formatLatency(delayValue)
+  return (
+    <span
+      key={latency}
+      className={
+        classifyDelay(delayValue) === 'testing' ? 'rh-breathe' : 'rh-fade'
+      }
+      style={{
+        fontWeight: 600,
+        fontVariantNumeric: 'tabular-nums',
+        color: latencyColor(t, delayValue),
+      }}
+    >
+      {latency}
+    </span>
+  )
+}
+
 const NodesPage = () => {
   const t = useRhTokens()
   const { verge } = useVerge()
@@ -34,7 +62,6 @@ const NodesPage = () => {
   const [query, setQuery] = useState('')
   const [testing, setTesting] = useState(false)
 
-  const delays = useGroupDelays(group?.name ?? null)
   const selectable = group?.type === 'Selector'
 
   useEffect(() => {
@@ -164,8 +191,6 @@ const NodesPage = () => {
             {visible.map((member) => {
               const name = member.ref.name
               const selected = group?.now === name
-              const delay = delays.of(member)
-              const latency = formatLatency(delay)
               return (
                 <button
                   key={`${member.kind}:${name}`}
@@ -266,21 +291,7 @@ const NodesPage = () => {
                     >
                       {memberType(member)}
                     </span>
-                    <span
-                      key={latency}
-                      className={
-                        classifyDelay(delay) === 'testing'
-                          ? 'rh-breathe'
-                          : 'rh-fade'
-                      }
-                      style={{
-                        fontWeight: 600,
-                        fontVariantNumeric: 'tabular-nums',
-                        color: latencyColor(t, delay),
-                      }}
-                    >
-                      {latency}
-                    </span>
+                    <NodeLatency member={member} group={group?.name ?? ''} />
                   </span>
                 </button>
               )

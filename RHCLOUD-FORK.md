@@ -9,7 +9,7 @@
 - `src-tauri/src/rhcloud/` 和 `src-tauri/src/cmd/rhcloud.rs`：客户端访问面板的专用入口，以及登录信息的加密存储。原版后端里只有这几处接了进来：`config/prfitem.rs`（下载订阅先走专用入口）、`enhance/mod.rs`（TUN 模式下专用入口直连）、`utils/network.rs`（两个函数改成可复用）。
 - 原版前端只改了入口：`src/pages/_routers.tsx`、`src/main.tsx`、`src/pages/_theme.tsx`、`src/index.html` 和中英文语言包。
 - 名称、图标、托盘图标换成 RHCloud；只打 Windows 包（`.github/workflows/rhcloud-windows.yml`，原版其他工作流都已停用）。
-- 两个安装包用同一个编译好的程序，只差 `resources/edition.txt` 一个文件（`src-tauri/src/rhcloud/edition.rs` 读取），所以只编译一次、打包两次。
+- 构建默认只出 `-s` 安装包；不带 `-s` 的要在运行工作流时勾选 `full`，会多编译一遍。
 - TUN 服务换成自己改名后的 `RHCloud1/RHCloud-service`，不会和电脑上的官方 Clash Verge 冲突。
 - 数据文件夹是自己的 `%APPDATA%\cc.rhcloud.desktop`（`src-tauri/src/utils/dirs.rs` 的 `APP_ID`）。1.0.9 及以前和官方 Clash Verge 共用一个文件夹；升级后第一次启动会把登录信息和 5 项设置搬过来（`src-tauri/src/rhcloud/home.rs`），订阅重新下载，旧文件夹不删。
 - 内核程序叫 `rhcloud-mihomo.exe`，1.0.10 及以前叫 `verge-mihomo.exe`，和官方 Clash Verge 同名，两个软件同时开时会互相拒绝启动内核。

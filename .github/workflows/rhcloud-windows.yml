@@ -12,6 +12,10 @@ on:
         description: 'Publish v<version> as a test version (pre-release); mark it stable by hand after testing'
         type: boolean
         default: false
+      full:
+        description: 'Also build the installer without -s'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -88,25 +92,35 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm run prebuild ${{ env.TARGET }}
 
-      - name: Compile
-        run: pnpm build --target ${{ env.TARGET }} --no-bundle
+      - name: Build installer
+        run: pnpm build --target ${{ env.TARGET }}
         env:
           RHCLOUD_ENTRY: ${{ secrets.RHCLOUD_ENTRY }}
 
-      # Both installers hold the program compiled above and differ only in edition.txt.
-      - name: Package installers
+      - name: Collect installer
         shell: bash
         run: |
           mkdir -p dist-installer
-          for edition in full s; do
-            printf %s "$edition" > src-tauri/resources/edition.txt
-            rm -rf "target/${TARGET}/release/bundle/nsis"
-            pnpm exec tauri bundle --target "$TARGET" --bundles nsis
-            suffix=$([ "$edition" = s ] && echo -s || true)
-            name="RHCloud-${VERSION}-x64${suffix}-setup.exe"
-            cp target/${TARGET}/release/bundle/nsis/*.exe "dist-installer/$name"
-            (cd dist-installer && sha256sum "$name" | tee "$name.sha256")
-          done
+          mv target/${TARGET}/release/bundle/nsis/*.exe "dist-installer/RHCloud-${VERSION}-x64-s-setup.exe"
+
+      # Compiles the whole program a second time, hence only on request.
+      - name: Build full installer
+        if: ${{ inputs.full }}
+        run: pnpm build --target ${{ env.TARGET }}
+        env:
+          RHCLOUD_ENTRY: ${{ secrets.RHCLOUD_ENTRY }}
+          VITE_RHCLOUD_FETCH_DOMAIN_CONFIG: 'true'
+
+      - name: Collect full installer
+        if: ${{ inputs.full }}
+        shell: bash
+        run: mv target/${TARGET}/release/bundle/nsis/*.exe "dist-installer/RHCloud-${VERSION}-x64-setup.exe"
+
+      - name: Write checksums
+        shell: bash
+        run: |
+          cd dist-installer
+          for file in *.exe; do sha256sum "$file" | tee "$file.sha256"; done
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
