@@ -30,6 +30,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Read version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if [ "$RELEASE" = true ] && gh release view "v$version" >/dev/null 2>&1; then
+            echo "::error::Release v$version already exists; bump the version first"
+            exit 1
+          fi
+
       # How the app reaches the panel without its domains. A secret, because this repo is public.
       - name: Check app entry
         shell: bash
@@ -75,43 +88,30 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm run prebuild ${{ env.TARGET }}
 
-      - name: Build installer
-        run: pnpm build --target ${{ env.TARGET }}
+      - name: Compile
+        run: pnpm build --target ${{ env.TARGET }} --no-bundle
         env:
           RHCLOUD_ENTRY: ${{ secrets.RHCLOUD_ENTRY }}
 
-      - name: Locate installer
-        id: installer
+      # Both installers hold the program compiled above and differ only in edition.txt.
+      - name: Package installers
         shell: bash
         run: |
-          file=$(ls target/${TARGET}/release/bundle/nsis/*.exe | head -n 1)
-          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          name="RHCloud-${version}-x64-setup.exe"
           mkdir -p dist-installer
-          cp "$file" "dist-installer/$name"
-          (cd dist-installer && sha256sum "$name" | tee "$name.sha256")
-          echo "path=dist-installer/$name" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      # "-s" build: same app without the gitee domain list, only the built-in panel domains.
-      - name: Build -s installer
-        run: pnpm build --target ${{ env.TARGET }}
-        env:
-          RHCLOUD_ENTRY: ${{ secrets.RHCLOUD_ENTRY }}
-          VITE_RHCLOUD_FETCH_DOMAIN_CONFIG: 'false'
-
-      - name: Locate -s installer
-        shell: bash
-        run: |
-          file=$(ls target/${TARGET}/release/bundle/nsis/*.exe | head -n 1)
-          name="RHCloud-${{ steps.installer.outputs.version }}-x64-s-setup.exe"
-          cp "$file" "dist-installer/$name"
-          (cd dist-installer && sha256sum "$name" | tee "$name.sha256")
+          for edition in full s; do
+            printf %s "$edition" > src-tauri/resources/edition.txt
+            rm -rf "target/${TARGET}/release/bundle/nsis"
+            pnpm exec tauri bundle --target "$TARGET" --bundles nsis
+            suffix=$([ "$edition" = s ] && echo -s || true)
+            name="RHCloud-${VERSION}-x64${suffix}-setup.exe"
+            cp target/${TARGET}/release/bundle/nsis/*.exe "dist-installer/$name"
+            (cd dist-installer && sha256sum "$name" | tee "$name.sha256")
+          done
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RHCloud-${{ steps.installer.outputs.version }}-x64-setup
+          name: RHCloud-${{ env.VERSION }}-x64-setup
           path: dist-installer/
           retention-days: 7
 
@@ -121,13 +121,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="v${{ steps.installer.outputs.version }}"
-          if gh release view "$tag" >/dev/null 2>&1; then
-            echo "::error::Release $tag already exists; bump the version first"
-            exit 1
-          fi
-          gh release create "$tag" dist-installer/* \
+          gh release create "v$VERSION" dist-installer/* \
             --target "$GITHUB_SHA" \
-            --title "RHCloud ${{ steps.installer.outputs.version }} 测试版" \
+            --title "RHCloud $VERSION 测试版" \
             --prerelease \
             --notes "Windows x64 安装包。SHA256 见同名 .sha256 文件。"

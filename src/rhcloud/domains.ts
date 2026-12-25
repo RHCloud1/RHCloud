@@ -14,9 +14,9 @@ const BUILT_IN_BASE_URLS = [
   'https://www.rhcloud.cc',
   'https://www.ffhy.uk',
 ]
-// The "-s" build sets this to false: it only ever uses the built-in domains.
-export const FETCH_DOMAIN_CONFIG =
-  import.meta.env.VITE_RHCLOUD_FETCH_DOMAIN_CONFIG !== 'false'
+// Set by src-tauri/src/rhcloud/edition.rs: the "-s" edition only ever uses the built-in domains.
+export const FETCH_DOMAIN_CONFIG = !(globalThis as { __RHCLOUD_S__?: boolean })
+  .__RHCLOUD_S__
 
 const isWww = (baseUrl: string) => {
   try {

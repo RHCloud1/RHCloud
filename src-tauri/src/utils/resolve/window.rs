@@ -3,7 +3,7 @@ use tauri::utils::config::Color;
 use tauri::webview::PageLoadEvent;
 use tauri::{Theme, WebviewWindow};
 
-use crate::{config::Config, core::handle, utils::resolve::window_script::build_window_initial_script};
+use crate::{config::Config, core::handle, rhcloud::edition, utils::resolve::window_script::build_window_initial_script};
 #[cfg(target_os = "macos")]
 use clash_verge_logging::logging;
 use clash_verge_logging::{Type, logging_error};
@@ -76,7 +76,9 @@ pub async fn build_new_window() -> Result<WebviewWindow, String> {
         LIGHT_BACKGROUND_COLOR
     };
 
-    let initial_script = build_window_initial_script(initial_theme_mode, DARK_BACKGROUND_HEX, LIGHT_BACKGROUND_HEX);
+    let mut initial_script =
+        build_window_initial_script(initial_theme_mode, DARK_BACKGROUND_HEX, LIGHT_BACKGROUND_HEX);
+    initial_script.push_str(edition::page_script());
 
     let mut builder = tauri::WebviewWindowBuilder::new(
         app_handle,
