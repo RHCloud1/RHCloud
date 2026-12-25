@@ -182,9 +182,18 @@ const applyProfile = async (url: string) => {
   }
 }
 
+/** Without the domain of the link, which depends on how the panel was reached. */
+const planMark = (info: SubscriptionInfo) =>
+  `${info.planId} ${info.subscribeUrl.replace(/^https?:\/\/[^/]+/i, '')}`
+
+/** Whether the profile was downloaded for this plan and this link. */
+export const isSyncedFor = (info: SubscriptionInfo) =>
+  storage.syncedPlan === planMark(info)
+
 const downloadProfile = async (info: SubscriptionInfo) => {
   await applyProfile(clashSubscribeUrl(info.subscribeUrl))
   storage.lastSyncAt = Date.now()
+  storage.syncedPlan = planMark(info)
   return info
 }
 
@@ -217,5 +226,6 @@ export const signOut = async () => {
   storage.session = null
   storage.subscription = null
   storage.lastSyncAt = 0
+  storage.syncedPlan = ''
   storage.profileUid = ''
 }

@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getProfiles, rhcloudRequest, updateProfile } from '@/services/cmds'
+import {
+  getProfiles,
+  patchProfile,
+  rhcloudRequest,
+  updateProfile,
+} from '@/services/cmds'
 import { showNotice } from '@/services/notice-service'
 import { openExternalUrl } from '@/utils/open-external-url'
 
+import { cloudState, refreshInfo } from './cloud-state'
 import {
   closeGiftCard,
   giftState,
@@ -56,6 +62,7 @@ const createServer = () => {
   const server = {
     balance: 0,
     planId: 0,
+    link: 'token',
     orders: [] as any[],
     methods: [] as any[],
     gift: null as any,
@@ -84,7 +91,7 @@ const createServer = () => {
       data: {
         plan_id: server.planId,
         plan: { name: 'VIP1' },
-        subscribe_url: 'https://cad.rhcloud.cc/s/token',
+        subscribe_url: `https://cad.rhcloud.cc/s/${server.link}`,
         u: 0,
         d: 0,
         transfer_enable: 100,
@@ -261,6 +268,35 @@ afterEach(async () => {
 })
 
 describe('the subscription on this computer', () => {
+  it('follows the link and the plan when the panel changes them', async () => {
+    const downloads = () => vi.mocked(updateProfile).mock.calls.length
+    const lookAgain = async () => {
+      await pass(6 * 60_000)
+      await refreshInfo()
+    }
+    server.planId = 3
+    markOutdated()
+    await refreshInfo()
+    expect(downloads()).toBe(1)
+    await lookAgain()
+    expect(downloads()).toBe(1)
+
+    server.link = 'reset'
+    await lookAgain()
+    expect(downloads()).toBe(2)
+    expect(vi.mocked(patchProfile).mock.lastCall?.[1].url).toContain('/s/reset')
+
+    server.planId = 4
+    await lookAgain()
+    expect(downloads()).toBe(3)
+
+    // Without a usable plan there is nothing to download, and nothing to complain about.
+    server.planId = 0
+    server.link = 'again'
+    await lookAgain()
+    expect(cloudState.get().error).toBe('')
+  })
+
   it('is downloaded without asking for the plan again right after that', async () => {
     const asked = () => count(server, '/api/v1/user/getSubscribe')
     server.planId = 3

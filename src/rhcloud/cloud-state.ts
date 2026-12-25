@@ -3,11 +3,13 @@ import { showNotice } from '@/services/notice-service'
 import {
   AuthExpiredError,
   SubscriptionRequiredError,
+  subscriptionStatus,
   type SubscriptionInfo,
 } from './api'
 import { createState, markOutdated } from './state'
 import { storage } from './storage'
 import {
+  isSyncedFor,
   recentSubscriptionInfo,
   refreshSubscriptionInfo,
   syncSubscription,
@@ -82,11 +84,25 @@ export const resync = async () => {
   return runSync()
 }
 
+const CATCH_UP_RETRY_MS = 5 * 60 * 1000
+let caughtUpAt = 0
+
+/**
+ * Also syncs when the panel has another link or plan than the profile was downloaded for. Users
+ * never see the link, and the nodes stop working when it is reset.
+ */
 export const refreshInfo = async () => {
-  if (recentSubscriptionInfo()) return
   try {
-    cloudState.set({ info: await refreshSubscriptionInfo() })
+    if (!recentSubscriptionInfo())
+      cloudState.set({ info: await refreshSubscriptionInfo() })
   } catch (error) {
     console.warn('[rhcloud] refresh failed', describeError(error))
+    return
   }
+  const info = recentSubscriptionInfo()
+  if (!info || subscriptionStatus(info) !== 'active' || isSyncedFor(info))
+    return
+  if (Date.now() - caughtUpAt < CATCH_UP_RETRY_MS) return
+  caughtUpAt = Date.now()
+  if (await runSync()) caughtUpAt = 0
 }

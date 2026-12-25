@@ -280,7 +280,10 @@ const AccountCard = () => {
   const email = storage.session?.email ?? ''
 
   useEffect(() => {
-    void refreshInfo()
+    const refresh = () => void refreshInfo()
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
   }, [refreshInfo])
 
   const used = info ? info.upload + info.download : 0

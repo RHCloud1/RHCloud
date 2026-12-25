@@ -165,6 +165,13 @@ export const storage = {
   set subscription(value: SubscriptionInfo | null) {
     write('subscription', value ? JSON.stringify(value) : null)
   },
+  /** The plan and link the profile was last downloaded for. */
+  get syncedPlan() {
+    return read('syncedPlan') ?? ''
+  },
+  set syncedPlan(value: string) {
+    write('syncedPlan', value)
+  },
   get lastSyncAt() {
     return Number(read('lastSyncAt') ?? 0)
   },
