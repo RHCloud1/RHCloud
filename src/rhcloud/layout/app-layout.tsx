@@ -1,3 +1,4 @@
+import { useLockFn } from 'ahooks'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 
@@ -18,7 +19,7 @@ import {
   useMainSelectsNode,
 } from '../hooks'
 import { hasFreshSession, storage } from '../storage'
-import { renewStaleSession } from '../sync'
+import { openPanel, renewStaleSession } from '../sync'
 import { useRhTokens } from '../theme'
 
 const icon = (paths: ReactNode) => (
@@ -108,6 +109,7 @@ const SpeedRow = ({ label, value }: { label: string; value: number }) => {
 
 /** Sidebar + content for signed-in screens; anyone without a session lands on /login. */
 export const AppLayout = () => {
+  const openWebsite = useLockFn(() => openPanel('dashboard'))
   const t = useRhTokens()
   const visible = useVisibility()
   const { pathname } = useLocation()
@@ -164,18 +166,35 @@ export const AppLayout = () => {
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: 10,
             padding: '4px 8px 28px',
           }}
         >
-          <img
-            src={logo}
-            alt=""
-            style={{ width: 44, height: 27, objectFit: 'contain' }}
-          />
-          <span style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.2 }}>
-            RHCloud
-          </span>
+          <button
+            type="button"
+            className="rh-link"
+            title="打开官网"
+            onClick={() => void openWebsite()}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              border: 0,
+              padding: 0,
+              background: 'transparent',
+              font: 'inherit',
+              color: 'inherit',
+              cursor: 'pointer',
+            }}
+          >
+            <img
+              src={logo}
+              alt=""
+              style={{ width: 44, height: 27, objectFit: 'contain' }}
+            />
+            <span style={{ fontSize: 20, fontWeight: 700, letterSpacing: 0.2 }}>
+              RHCloud
+            </span>
+          </button>
         </div>
         <div
           style={{
