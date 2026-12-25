@@ -69,6 +69,7 @@ const featuresOf = (plan: Plan): Feature[] =>
     ? plan.features
     : [
         `${plan.trafficGb} GB 流量`,
+        plan.speedLimit > 0 ? `最高 ${plan.speedLimit} Mbps` : '',
         plan.deviceLimit > 0 ? `最多 ${plan.deviceLimit} 台设备同时在线` : '',
       ]
         .filter(Boolean)
