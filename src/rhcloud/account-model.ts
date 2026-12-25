@@ -49,17 +49,19 @@ export const loadAccount = createReloader(async () => {
   try {
     // First and alone: it settles the token and the way to the panel for the others.
     const account = await withFreshToken(fetchAccount)
-    if (current !== owner) return
+    if (current !== owner) return false
     accountState.set({ account, error: '' })
     const [orders] = await Promise.all([
       withFreshToken(fetchOrders).catch(() => null),
       refreshSubscriptionInfo().then((info) => cloudState.set({ info })),
     ])
-    if (current !== owner) return
+    if (current !== owner) return false
     accountState.set({ orders, loading: false })
+    return orders !== null
   } catch (error) {
-    if (current !== owner) return
+    if (current !== owner) return false
     accountState.set({ loading: false, error: describeError(error) })
+    return false
   }
 })
 

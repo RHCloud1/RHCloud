@@ -114,13 +114,15 @@ export const loadStore = createReloader(async () => {
   storeState.set({ loading: true })
   try {
     const catalog = await fetchCatalog()
-    if (owner !== account) return
+    if (owner !== account) return false
     storeState.set({ catalog, loadError: '', loading: false })
     const order = catalog.orders.at(0)
     if (order) void watch(order.tradeNo)
+    return catalog.methods !== null
   } catch (error) {
-    if (owner !== account) return
+    if (owner !== account) return false
     storeState.set({ loadError: describeError(error), loading: false })
+    return false
   }
 })
 

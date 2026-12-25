@@ -25,15 +25,16 @@ import {
   runSync,
 } from './cloud-state'
 import { resetGift, resumeGiftOrder } from './gift-model'
+import { markOutdated, type Reloader } from './state'
 import { hasFreshSession, storage } from './storage'
 import { resetStore } from './store-model'
 import { hasProfile, signOut } from './sync'
 
 const AUTO_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000
-const RETURN_RELOAD_MS = 10_000
 
 const endSession = async () => {
   await signOut()
+  markOutdated()
   resetStore()
   resetAccount()
   resetGift()
@@ -80,15 +81,10 @@ export const useAutoSync = () => {
   }, [])
 }
 
-/** Loads when a page opens and again when the user comes back to the window, maybe from paying. */
-export const useReloadOnReturn = (load: () => Promise<void>) => {
+/** Loads when a page opens or the user comes back to the window, unless it is all still recent. */
+export const useReloadOnReturn = (load: Reloader) => {
   useEffect(() => {
-    let last = 0
-    const reload = () => {
-      if (Date.now() - last < RETURN_RELOAD_MS) return
-      last = Date.now()
-      void load()
-    }
+    const reload = () => void load.ifOutdated()
     reload()
     window.addEventListener('focus', reload)
     return () => window.removeEventListener('focus', reload)

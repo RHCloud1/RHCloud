@@ -22,6 +22,7 @@ import {
   SubscriptionRequiredError,
   type SubscriptionInfo,
 } from './api'
+import { markOutdated } from './state'
 import { hasFreshSession, storage, type Session } from './storage'
 
 export const PROFILE_NAME = 'RHCloud'
@@ -110,12 +111,15 @@ const openInBrowser = async (link: () => string | Promise<string>) => {
 export const openForgotPassword = () => openInBrowser(panelUrls.forgetPassword)
 
 /** Opens a panel page in the browser, signed in when the panel hands out a login link. */
-export const openPanel = (page: 'dashboard' | 'plan') =>
-  openInBrowser(() =>
+export const openPanel = async (page: 'dashboard' | 'plan') => {
+  await openInBrowser(() =>
     withFreshToken((token) => quickLoginUrl(token, page)).catch(() =>
       panelUrls[page](),
     ),
   )
+  // The user may buy or change something over there.
+  markOutdated()
+}
 
 export const refreshSubscriptionInfo = () =>
   withFreshToken(async (token) => {
