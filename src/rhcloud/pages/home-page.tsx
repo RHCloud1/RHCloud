@@ -277,8 +277,18 @@ const ConnectionCard = () => {
 
 const formatDay = (seconds: number) => dayjs.unix(seconds).format('YYYY-MM-DD')
 
-const confirmNextMonth = (next: NextMonth) =>
-  askConfirm({
+/** Asks once more when there is still traffic to lose. */
+const confirmNextMonth = async (next: NextMonth, trafficLeft: number) => {
+  if (trafficLeft > 0) {
+    const goOn = await askConfirm({
+      title: '本月流量还没用完',
+      message: `还剩 ${parseTraffic(trafficLeft).join(' ')}。提前进入下一个月后，剩下的流量会作废，不会加到下个月。`,
+      confirmLabel: '仍要提前重置',
+      danger: true,
+    })
+    if (!goOn) return false
+  }
+  return askConfirm({
     title: '进入下一个月',
     message: [
       `本月剩余的 ${next.dropDays} 天作废，流量立即重置。`,
@@ -287,6 +297,7 @@ const confirmNextMonth = (next: NextMonth) =>
     ].join('\n'),
     confirmLabel: '进入下一个月',
   })
+}
 
 const AccountCard = () => {
   const t = useRhTokens()
@@ -305,21 +316,29 @@ const AccountCard = () => {
   const [nextMonth, setNextMonth] = useState<NextMonth | null>(null)
   const [entering, setEntering] = useState(false)
   const exhausted = status === 'trafficExhausted'
+  const usable = exhausted || status === 'active'
   useEffect(() => {
-    if (!exhausted) return
+    if (!usable) return
     let current = true
-    void fetchNextMonth().then((next) => {
-      if (current) setNextMonth(next)
-    })
+    fetchNextMonth().then(
+      (next) => {
+        if (current) setNextMonth(next)
+      },
+      // Without an answer the last offer stays: the panel checks it again anyway.
+      () => {},
+    )
     return () => {
       current = false
     }
     // Every answer about the plan is a new `info`.
-  }, [exhausted, info])
-  const offer = exhausted ? nextMonth : null
+  }, [usable, info])
+  const offer = usable ? nextMonth : null
+
+  const used = info ? info.upload + info.download : 0
+  const total = info?.transferEnable ?? 0
 
   const onNextMonth = useLockFn(async () => {
-    if (!offer || !(await confirmNextMonth(offer))) return
+    if (!offer || !(await confirmNextMonth(offer, total - used))) return
     setEntering(true)
     try {
       await enterNextMonth(offer)
@@ -328,8 +347,6 @@ const AccountCard = () => {
     }
   })
 
-  const used = info ? info.upload + info.download : 0
-  const total = info?.transferEnable ?? 0
   const percent =
     total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0
   const [usedNum, usedUnit] = parseTraffic(used)
@@ -445,7 +462,7 @@ const AccountCard = () => {
           className="rh-fade"
           style={{ fontSize: 13, color: t.bad }}
         >
-          {offer
+          {exhausted && offer
             ? '本月流量已用完，可以提前进入下一个月，马上重置流量'
             : subscriptionMessage(status)}
         </div>
@@ -474,7 +491,7 @@ const AccountCard = () => {
       <div style={{ flexGrow: 1 }} />
       {offer && (
         <Button
-          variant="primary"
+          variant={exhausted ? 'primary' : 'secondary'}
           className="rh-press rh-fade"
           loading={entering}
           onClick={onNextMonth}
@@ -487,7 +504,9 @@ const AccountCard = () => {
           同步订阅
         </Button>
         <Button
-          variant={needsRenewal && !offer ? 'primary' : 'secondary'}
+          variant={
+            needsRenewal && !(exhausted && offer) ? 'primary' : 'secondary'
+          }
           onClick={() => navigate('/store')}
           style={{ flex: 1 }}
         >

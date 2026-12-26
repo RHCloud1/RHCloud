@@ -67,6 +67,8 @@ const createServer = () => {
     used: 0,
     /** End of the current month; 0 when no whole month is left after it. */
     cycleEnd: 0,
+    /** The request to move on gets lost on the way to the panel. */
+    ignoreAdvance: false,
     /** What the panel answers to a login; empty when it accepts it. */
     loginAnswer: '',
     signedOut: false,
@@ -131,6 +133,7 @@ const createServer = () => {
       },
     }),
     '/api/v1/month-cycle/advance': (form) => {
+      if (server.ignoreAdvance) return {}
       if (Number(form.get('cycle_end')) !== server.cycleEnd)
         return fail('订阅状态已变化，请刷新页面后再试')
       server.cycleEnd += 100
@@ -408,7 +411,7 @@ describe('moving into the next month', () => {
     server.cycleEnd = 0
     expect(await fetchNextMonth()).toBeNull()
     server.refuse['/api/v1/month-cycle/status'] = 'no such plugin'
-    expect(await fetchNextMonth()).toBeNull()
+    await expect(fetchNextMonth()).rejects.toThrow('no such plugin')
   })
 
   it('brings the traffic back and fetches the nodes', async () => {
@@ -418,6 +421,33 @@ describe('moving into the next month', () => {
     expect(cloudState.get().error).toBe('')
     expect(updateProfile).toHaveBeenCalledTimes(1)
     expect(showNotice.success).toHaveBeenCalledTimes(1)
+  })
+
+  it('also works early, and leaves the nodes alone then', async () => {
+    server.used = 40
+    markOutdated()
+    await runSync()
+    vi.mocked(updateProfile).mockClear()
+    await enterNextMonth((await fetchNextMonth())!)
+    expect(server.cycleEnd).toBe(1100)
+    expect(cloudState.get().info?.download).toBe(0)
+    expect(updateProfile).not.toHaveBeenCalled()
+    expect(showNotice.success).toHaveBeenCalledWith(
+      '已进入下一个月，流量已重置。',
+      8000,
+    )
+  })
+
+  it('does not take traffic that was left for a yes', async () => {
+    server.used = 40
+    markOutdated()
+    await runSync()
+    const next = (await fetchNextMonth())!
+    server.ignoreAdvance = true
+    server.loseAnswerOf = ADVANCE
+    await enterNextMonth(next)
+    expect(showNotice.success).not.toHaveBeenCalled()
+    expect(showNotice.error).toHaveBeenCalledTimes(1)
   })
 
   it('never drops a second month', async () => {

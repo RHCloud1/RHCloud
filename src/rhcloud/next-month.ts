@@ -1,6 +1,7 @@
 import { showNotice } from '@/services/notice-service'
 
-import { notifyError, refreshInfo, resync } from './cloud-state'
+import { subscriptionStatus } from './api'
+import { cloudState, notifyError, refreshInfo, resync } from './cloud-state'
 import { requireObject, toInt } from './json'
 import { askActiveDomain, postToPanel, UnconfirmedError } from './request'
 import { markOutdated } from './state'
@@ -21,27 +22,35 @@ export interface NextMonth {
   cycleEnd: number
 }
 
-/** Null when no whole month is left, or when the plugin is not installed or doesn't answer. */
+/** Null when no whole month is left; fails when the plugin is not installed or doesn't answer. */
 export const fetchNextMonth = async (): Promise<NextMonth | null> => {
+  const data = requireObject(
+    await withFreshToken((token) =>
+      askActiveDomain('/api/v1/month-cycle/status', token),
+    ),
+  )
+  const next = {
+    dropDays: toInt(data.drop_days),
+    expiredAt: toInt(data.expired_at),
+    newExpiredAt: toInt(data.advanced_expired_at),
+    cycleEnd: toInt(data.cycle_end),
+  }
+  return data.can_advance === true && next.cycleEnd > 0 ? next : null
+}
+
+/** After a lost answer: the month ends at another time when the request did get through. */
+const hasEntered = async (next: NextMonth) => {
   try {
-    const data = requireObject(
-      await withFreshToken((token) =>
-        askActiveDomain('/api/v1/month-cycle/status', token),
-      ),
-    )
-    const next = {
-      dropDays: toInt(data.drop_days),
-      expiredAt: toInt(data.expired_at),
-      newExpiredAt: toInt(data.advanced_expired_at),
-      cycleEnd: toInt(data.cycle_end),
-    }
-    return data.can_advance === true && next.cycleEnd > 0 ? next : null
+    return (await fetchNextMonth())?.cycleEnd !== next.cycleEnd
   } catch {
-    return null
+    return false
   }
 }
 
 export const enterNextMonth = async (next: NextMonth) => {
+  const { info } = cloudState.get()
+  const exhausted =
+    info !== null && subscriptionStatus(info) === 'trafficExhausted'
   let lost: UnconfirmedError | null = null
   try {
     await withFreshToken((token) =>
@@ -58,12 +67,18 @@ export const enterNextMonth = async (next: NextMonth) => {
     }
     lost = error
   }
-  // Only works with traffic left, so it also tells whether a lost answer was a yes.
-  const synced = await resync()
-  if (lost && !synced) notifyError(lost)
+  // The panel hands out no nodes while the traffic is used up; otherwise they stay the same.
+  if (exhausted) await resync()
+  else {
+    markOutdated()
+    await refreshInfo()
+  }
+  if (lost && !(await hasEntered(next))) notifyError(lost)
   else
     showNotice.success(
-      '已进入下一个月，流量已重置。节点要过一两分钟才能恢复。',
+      exhausted
+        ? '已进入下一个月，流量已重置。节点要过一两分钟才能恢复。'
+        : '已进入下一个月，流量已重置。',
       8000,
     )
 }
