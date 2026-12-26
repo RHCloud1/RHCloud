@@ -19,6 +19,7 @@ import {
   Segmented,
   SwitchRow,
 } from '../components/ui'
+import { askConfirm } from '../confirm'
 import {
   PROXY_MODES,
   useClashMode,
@@ -26,6 +27,7 @@ import {
   useConnection,
   useNodeGroups,
 } from '../hooks'
+import { enterNextMonth, fetchNextMonth, type NextMonth } from '../next-month'
 import { storage } from '../storage'
 import { loadStore } from '../store-model'
 import { openPanel } from '../sync'
@@ -273,6 +275,19 @@ const ConnectionCard = () => {
   )
 }
 
+const formatDay = (seconds: number) => dayjs.unix(seconds).format('YYYY-MM-DD')
+
+const confirmNextMonth = (next: NextMonth) =>
+  askConfirm({
+    title: '进入下一个月',
+    message: [
+      `本月剩余的 ${next.dropDays} 天作废，流量立即重置。`,
+      '以后每月的流量刷新日改为今天。',
+      `到期时间：${formatDay(next.expiredAt)} → ${formatDay(next.newExpiredAt)}`,
+    ].join('\n'),
+    confirmLabel: '进入下一个月',
+  })
+
 const AccountCard = () => {
   const t = useRhTokens()
   const navigate = useNavigate()
@@ -286,6 +301,32 @@ const AccountCard = () => {
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
   }, [refreshInfo])
+
+  const [nextMonth, setNextMonth] = useState<NextMonth | null>(null)
+  const [entering, setEntering] = useState(false)
+  const exhausted = status === 'trafficExhausted'
+  useEffect(() => {
+    if (!exhausted) return
+    let current = true
+    void fetchNextMonth().then((next) => {
+      if (current) setNextMonth(next)
+    })
+    return () => {
+      current = false
+    }
+    // Every answer about the plan is a new `info`.
+  }, [exhausted, info])
+  const offer = exhausted ? nextMonth : null
+
+  const onNextMonth = useLockFn(async () => {
+    if (!offer || !(await confirmNextMonth(offer))) return
+    setEntering(true)
+    try {
+      await enterNextMonth(offer)
+    } finally {
+      setEntering(false)
+    }
+  })
 
   const used = info ? info.upload + info.download : 0
   const total = info?.transferEnable ?? 0
@@ -404,7 +445,9 @@ const AccountCard = () => {
           className="rh-fade"
           style={{ fontSize: 13, color: t.bad }}
         >
-          {subscriptionMessage(status)}
+          {offer
+            ? '本月流量已用完，可以提前进入下一个月，马上重置流量'
+            : subscriptionMessage(status)}
         </div>
       ) : (
         error && (
@@ -429,12 +472,22 @@ const AccountCard = () => {
         )
       )}
       <div style={{ flexGrow: 1 }} />
+      {offer && (
+        <Button
+          variant="primary"
+          className="rh-press rh-fade"
+          loading={entering}
+          onClick={onNextMonth}
+        >
+          进入下一个月 · 重置流量
+        </Button>
+      )}
       <div style={{ display: 'flex', gap: 12 }}>
         <Button loading={syncing} onClick={onSync} style={{ flex: 1 }}>
           同步订阅
         </Button>
         <Button
-          variant={needsRenewal ? 'primary' : 'secondary'}
+          variant={needsRenewal && !offer ? 'primary' : 'secondary'}
           onClick={() => navigate('/store')}
           style={{ flex: 1 }}
         >

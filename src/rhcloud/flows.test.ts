@@ -18,6 +18,7 @@ import {
   resetGift,
   resumeGiftOrder,
 } from './gift-model'
+import { enterNextMonth, fetchNextMonth } from './next-month'
 import { markOutdated } from './state'
 import { storage } from './storage'
 import { PERIODS } from './store'
@@ -63,6 +64,9 @@ const createServer = () => {
     balance: 0,
     planId: 0,
     link: 'token',
+    used: 0,
+    /** End of the current month; 0 when no whole month is left after it. */
+    cycleEnd: 0,
     /** What the panel answers to a login; empty when it accepts it. */
     loginAnswer: '',
     signedOut: false,
@@ -104,7 +108,7 @@ const createServer = () => {
               plan: { name: 'VIP1' },
               subscribe_url: `https://cad.rhcloud.cc/s/${server.link}`,
               u: 0,
-              d: 0,
+              d: server.used,
               transfer_enable: 100,
               expired_at: null,
             },
@@ -117,6 +121,22 @@ const createServer = () => {
     '/api/v1/month-cycle/preview': () => ({
       data: { message: null, credit: 0 },
     }),
+    '/api/v1/month-cycle/status': () => ({
+      data: {
+        can_advance: server.cycleEnd > 0,
+        drop_days: 12,
+        cycle_end: server.cycleEnd,
+        expired_at: 3000,
+        advanced_expired_at: server.cycleEnd > 0 ? 2000 : null,
+      },
+    }),
+    '/api/v1/month-cycle/advance': (form) => {
+      if (Number(form.get('cycle_end')) !== server.cycleEnd)
+        return fail('订阅状态已变化，请刷新页面后再试')
+      server.cycleEnd += 100
+      server.used = 0
+      return { data: {} }
+    },
     '/api/v1/user/order/save': (form) => {
       if (server.orders.some(({ status }) => status < 2))
         return fail('您有未付款或开通中的订单')
@@ -363,6 +383,56 @@ describe('the subscription on this computer', () => {
     expect(await hasProfile()).toBe(true)
     vi.mocked(getProfiles).mockResolvedValueOnce({ items: [] })
     expect(await hasProfile()).toBe(false)
+  })
+})
+
+describe('moving into the next month', () => {
+  const ADVANCE = '/api/v1/month-cycle/advance'
+
+  beforeEach(async () => {
+    server.planId = 3
+    server.used = 100
+    server.cycleEnd = 1000
+    markOutdated()
+    await runSync()
+  })
+  afterEach(() => cloudState.set({ info: null, error: '' }))
+
+  it('is only offered while a whole month is left', async () => {
+    expect(await fetchNextMonth()).toEqual({
+      dropDays: 12,
+      expiredAt: 3000,
+      newExpiredAt: 2000,
+      cycleEnd: 1000,
+    })
+    server.cycleEnd = 0
+    expect(await fetchNextMonth()).toBeNull()
+    server.refuse['/api/v1/month-cycle/status'] = 'no such plugin'
+    expect(await fetchNextMonth()).toBeNull()
+  })
+
+  it('brings the traffic back and fetches the nodes', async () => {
+    expect(updateProfile).not.toHaveBeenCalled()
+    await enterNextMonth((await fetchNextMonth())!)
+    expect(cloudState.get().info?.download).toBe(0)
+    expect(cloudState.get().error).toBe('')
+    expect(updateProfile).toHaveBeenCalledTimes(1)
+    expect(showNotice.success).toHaveBeenCalledTimes(1)
+  })
+
+  it('never drops a second month', async () => {
+    const next = (await fetchNextMonth())!
+    server.loseAnswerOf = ADVANCE
+    await enterNextMonth(next)
+    expect(count(server, ADVANCE)).toBe(1)
+    expect(server.cycleEnd).toBe(1100)
+    // The panel had done it: the traffic is back.
+    expect(showNotice.success).toHaveBeenCalledTimes(1)
+
+    await enterNextMonth(next)
+    expect(server.cycleEnd).toBe(1100)
+    expect(showNotice.success).toHaveBeenCalledTimes(1)
+    expect(showNotice.error).toHaveBeenCalledTimes(1)
   })
 })
 
