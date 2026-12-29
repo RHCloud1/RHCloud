@@ -9,6 +9,7 @@ use crate::{
     config::Config,
     core::lightweight::is_in_lightweight_mode,
     feat, logging,
+    rhcloud::node_name,
     utils::{dirs::find_target_icons, help},
 };
 use clash_verge_limiter::{Limiter, SystemClock, SystemLimiter};
@@ -493,7 +494,7 @@ fn create_subcreate_proxy_menu_item(
                             })
                             .unwrap_or_else(|| "-ms".into());
 
-                        let display_text = format!("{}   | {}", proxy_str, delay_text);
+                        let display_text = format!("{}   | {}", node_name::display(proxy_str), delay_text);
 
                         CheckMenuItem::with_id(app_handle, item_id, display_text, true, is_selected, None::<&str>)
                             .map_err(|e| logging!(warn, Type::Tray, "Failed to create proxy menu item: {}", e))

@@ -6,6 +6,7 @@ use crate::core::notify::{Refresh, announce};
 use crate::utils::retry::{RetryError, RetryPolicy, retry, retry_with_state};
 use crate::{
     core::{handle, tray::Tray},
+    rhcloud::node_name,
     utils::{
         dirs::{self, PathBufExec as _},
         help,
@@ -500,6 +501,23 @@ fn selected_nodes_need_confirmation(selected: &[PrfSelected], proxies: &Proxies)
     })
 }
 
+/// Records of nodes whose names have got or lost the `[v4]` mark, under their present names.
+fn follow_marked_nodes(selected: &[PrfSelected], proxies: &Proxies) -> Vec<PrfSelected> {
+    selected
+        .iter()
+        .map(|item| {
+            let renamed = item.name.as_ref().zip(item.now.as_ref()).and_then(|(group, node)| {
+                let nodes = proxies.proxies.get(group.as_str())?.all.as_deref()?;
+                node_name::find(nodes, node)
+            });
+            PrfSelected {
+                name: item.name.clone(),
+                now: renamed.map(Into::into).or_else(|| item.now.clone()),
+            }
+        })
+        .collect()
+}
+
 fn reconcile_selected_nodes(
     selected: &[PrfSelected],
     previous: Option<&Proxies>,
@@ -912,6 +930,12 @@ async fn activate_selected_nodes_worker(
         return Ok(());
     }
 
+    let recorded = selected;
+    let selected = follow_marked_nodes(&recorded, &first_snapshot);
+    if selected != recorded {
+        persist_reconciled_selected(&profile_uid, &recorded, selected.clone(), generation).await?;
+    }
+
     let needs_confirmation = selected_nodes_need_confirmation(&selected, &first_snapshot);
     let immediate_plan = reconcile_selected_nodes(&selected, None, &first_snapshot);
     logging!(
@@ -1255,6 +1279,20 @@ mod tests {
             unsettled_selections(&saved, &unloaded),
             vec![String::from("provider-group")],
             "so the restore must keep looking rather than call it done"
+        );
+    }
+
+    #[test]
+    fn a_node_that_got_the_mark_stays_selected() {
+        let saved = vec![selected("Proxy", "Dallas"), selected("Other", "Gone")];
+        let loaded = proxies(vec![
+            ("Proxy", &["Node A", "Dallas [v4]"], Some("Node A")),
+            ("Other", &["Node A"], None),
+        ]);
+
+        assert_eq!(
+            follow_marked_nodes(&saved, &loaded),
+            vec![selected("Proxy", "Dallas [v4]"), selected("Other", "Gone")]
         );
     }
 

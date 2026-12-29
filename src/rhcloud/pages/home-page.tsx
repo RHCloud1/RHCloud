@@ -28,6 +28,7 @@ import {
   useNodeGroups,
 } from '../hooks'
 import { enterNextMonth, fetchNextMonth, type NextMonth } from '../next-month'
+import { isIpv4Only, nodeDisplayName } from '../node-name'
 import { storage } from '../storage'
 import { loadStore } from '../store-model'
 import { openPanel } from '../sync'
@@ -205,7 +206,7 @@ const ConnectionCard = () => {
               textOverflow: 'ellipsis',
             }}
           >
-            {current ? current.node : '还没有节点'}
+            {current ? nodeDisplayName(current.node) : '还没有节点'}
           </div>
           {current && (
             <div
@@ -230,6 +231,7 @@ const ConnectionCard = () => {
                   }}
                 >
                   {current.type}
+                  {isIpv4Only(current.node) && ' · 仅 IPv4'}
                 </span>
               )}
               <span

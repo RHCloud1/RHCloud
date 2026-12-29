@@ -15,6 +15,7 @@ import { classifyDelay } from '@/utils/delay'
 
 import { Button, PageHeader, Segmented } from '../components/ui'
 import { PROXY_MODES, useClashMode, useNodeGroups } from '../hooks'
+import { isIpv4Only, nodeDisplayName } from '../node-name'
 import { formatLatency, latencyColor, SIZE, useRhTokens } from '../theme'
 
 const memberType = (member: InteractableProxyMember) =>
@@ -251,7 +252,7 @@ const NodesPage = () => {
                         textOverflow: 'ellipsis',
                       }}
                     >
-                      {name}
+                      {nodeDisplayName(name)}
                     </span>
                     {selected && (
                       <svg
@@ -290,6 +291,7 @@ const NodesPage = () => {
                       }}
                     >
                       {memberType(member)}
+                      {isIpv4Only(name) && ' · 仅 IPv4'}
                     </span>
                     <NodeLatency member={member} group={group?.name ?? ''} />
                   </span>
