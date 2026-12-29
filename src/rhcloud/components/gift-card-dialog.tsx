@@ -364,7 +364,7 @@ export const GiftCardDialog = () => {
       )}
       {step.type === 'codes' && (
         <div style={{ whiteSpace: 'pre-line', userSelect: 'text' }}>
-          {`已付款，但自动兑换没有成功：\n${step.message}\n\n如果余额已经增加，说明已经兑换过了。也可以复制卡密，到网页版用户中心兑换：\n${step.codes.join('\n')}`}
+          {`已付款，但自动兑换没有成功：\n${step.message}\n\n如果余额已经增加，说明已经兑换过了。也可以复制卡密，到官网用户中心兑换：\n${step.codes.join('\n')}`}
         </div>
       )}
     </Modal>

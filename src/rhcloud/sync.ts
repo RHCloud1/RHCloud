@@ -150,7 +150,7 @@ const openInBrowser = async (link: () => string | Promise<string>) => {
 }
 
 /** Opens a panel page in the browser, signed in when the panel hands out a login link. */
-export const openPanel = async (page: 'dashboard' | 'plan' | 'ticket') => {
+export const openPanel = async (page: 'dashboard' | 'plan') => {
   await openInBrowser(() =>
     withFreshToken((token) => quickLoginUrl(token, page)).catch(() =>
       panelUrls[page](),

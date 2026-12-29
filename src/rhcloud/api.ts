@@ -29,6 +29,9 @@ const SUBSCRIBE_INFO_PATH = '/api/v1/user/getSubscribe'
 const QUICK_LOGIN_PATH = '/api/v1/user/getQuickLoginUrl'
 const CLIENT_SUBSCRIBE_PATH = '/api/v1/client/subscribe'
 
+/** The panel sends no error code, only its text. */
+const EMAIL_EXISTS = '邮箱已在系统中存在'
+
 export const MIN_PASSWORD_LENGTH = 8
 
 export type SubscriptionStatus =
@@ -48,6 +51,8 @@ export interface SubscriptionInfo {
   /** Unix seconds, 0 = never expires. */
   expiredAt: number
 }
+
+export class EmailRegisteredError extends ApiError {}
 
 export class SubscriptionRequiredError extends ApiError {
   constructor(
@@ -119,6 +124,10 @@ export const register = async (
         ...(emailCode ? { email_code: emailCode } : {}),
         ...(inviteCode ? { invite_code: inviteCode } : {}),
       },
+    }).catch((error) => {
+      if (error instanceof ApiError && error.message === EMAIL_EXISTS)
+        throw new EmailRegisteredError(EMAIL_EXISTS)
+      throw error
     }),
   )
 
@@ -192,5 +201,4 @@ export const clashSubscribeUrl = (subscribeUrl: string) => {
 export const panelUrls = {
   dashboard: () => `${activeBaseUrl()}/#/dashboard`,
   plan: () => `${activeBaseUrl()}/#/plan`,
-  ticket: () => `${activeBaseUrl()}/#/ticket`,
 }

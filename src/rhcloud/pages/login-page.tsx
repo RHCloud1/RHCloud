@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router'
+import { Navigate, useLocation, useNavigate } from 'react-router'
 
 import { checkLine, SubscriptionRequiredError } from '../api'
 import { reloadCloudState } from '../cloud-state'
@@ -13,8 +13,11 @@ import { useRhTokens } from '../theme'
 const LoginPage = () => {
   const t = useRhTokens()
   const navigate = useNavigate()
+  const { state } = useLocation()
   const saved = storage.session
-  const [email, setEmail] = useState(saved?.email || storage.lastEmail)
+  const [email, setEmail] = useState<string>(
+    state?.email || saved?.email || storage.lastEmail,
+  )
   const [password, setPassword] = useState(saved?.password ?? '')
   const [remember, setRemember] = useState(storage.rememberPassword)
   const [busy, setBusy] = useState(false)

@@ -26,8 +26,8 @@ import {
   ORDER_PROCESSING,
   ORDER_UNPAID,
 } from '../store'
-import { openPanel } from '../sync'
 import { SIZE, useRhTokens } from '../theme'
+import { openTickets } from '../ticket-model'
 
 const MAX_ORDERS = 10
 const STATUS: Partial<Record<number, string>> = {
@@ -165,7 +165,7 @@ const ActionRow = ({
 
 const confirmReset = async () => {
   const confirmed = await askConfirm({
-    title: '重置订阅',
+    title: '重置订阅链接',
     message:
       '订阅链接和节点凭证会全部更换，旧的立即失效。其他设备要重新更新订阅才能用。怀疑订阅泄露时再用。',
     confirmLabel: '重置',
@@ -175,8 +175,8 @@ const confirmReset = async () => {
 }
 
 /**
- * The user center. Tickets, invitations and the documents are rarely used and stay on the panel's
- * own page, one click away.
+ * The user center. Invitations and the documents are rarely used and stay on the website, which the
+ * logo links to.
  */
 const AccountPage = () => {
   const t = useRhTokens()
@@ -184,6 +184,7 @@ const AccountPage = () => {
   const { account, orders, loading, error, working } = accountState.useValue()
   const { info } = useCloud()
   const [changing, setChanging] = useState(false)
+  const [showOrders, setShowOrders] = useState(false)
   useReloadOnReturn(loadAccount)
 
   const hasPlan = info !== null && (info.planId > 0 || Boolean(info.planName))
@@ -252,33 +253,58 @@ const AccountPage = () => {
             }
           />
         </div>
-        <Card label="订单记录" style={{ paddingBottom: 8 }}>
-          <h2 style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 600 }}>
-            订单记录
-          </h2>
-          {orders?.length ? (
-            orders
-              .slice(0, MAX_ORDERS)
-              .map((order) => <OrderRow key={order.tradeNo} order={order} />)
-          ) : (
-            <div style={{ paddingBottom: 12, fontSize: 14, color: t.text2 }}>
-              {orders
-                ? '还没有订单'
-                : loading
-                  ? '正在获取订单…'
-                  : '暂时无法获取订单'}
+        <Card
+          label="订单、安全和更多"
+          style={{ paddingTop: 6, paddingBottom: 6 }}
+        >
+          <ActionRow
+            title="订单记录"
+            description={
+              orders?.some(isUnpaid)
+                ? '有待支付的订单'
+                : `最近 ${MAX_ORDERS} 笔购买和续费`
+            }
+          >
+            <Button
+              aria-expanded={showOrders}
+              onClick={() => setShowOrders(!showOrders)}
+            >
+              {showOrders ? '收起' : '查看'}
+            </Button>
+          </ActionRow>
+          {showOrders && (
+            <div className="rh-fade">
+              {orders?.length ? (
+                orders
+                  .slice(0, MAX_ORDERS)
+                  .map((order) => (
+                    <OrderRow key={order.tradeNo} order={order} />
+                  ))
+              ) : (
+                <div
+                  style={{ paddingBottom: 14, fontSize: 14, color: t.text2 }}
+                >
+                  {orders
+                    ? '还没有订单'
+                    : loading
+                      ? '正在获取订单…'
+                      : '暂时无法获取订单'}
+                </div>
+              )}
             </div>
           )}
-        </Card>
-        <Card label="安全和更多" style={{ paddingTop: 6, paddingBottom: 6 }}>
-          <ActionRow title="修改密码" description="修改后其他设备需要重新登录">
+          <ActionRow
+            divider
+            title="修改密码"
+            description="修改后其他设备需要重新登录"
+          >
             <Button disabled={working} onClick={() => setChanging(true)}>
               修改
             </Button>
           </ActionRow>
           <ActionRow
             divider
-            title="重置订阅"
+            title="重置订阅链接"
             description="怀疑订阅泄露时再用，旧的订阅链接和节点会立即失效"
           >
             <Button
@@ -289,12 +315,8 @@ const AccountPage = () => {
               重置
             </Button>
           </ActionRow>
-          <ActionRow
-            divider
-            title="网页版用户中心"
-            description="工单、邀请返利、使用文档"
-          >
-            <Button onClick={() => void openPanel('dashboard')}>打开</Button>
+          <ActionRow divider title="工单" description="遇到问题时联系客服">
+            <Button onClick={openTickets}>打开</Button>
           </ActionRow>
         </Card>
       </div>

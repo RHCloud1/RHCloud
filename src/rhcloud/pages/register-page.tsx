@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 
 import {
+  EmailRegisteredError,
   fetchRegisterConfig,
   MIN_PASSWORD_LENGTH,
   type RegisterConfig,
@@ -32,6 +33,7 @@ const RegisterPage = ({ reset = false }: { reset?: boolean }) => {
   const [invite, setInvite] = useState('')
   const [config, setConfig] = useState<RegisterConfig | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [registered, setRegistered] = useState(false)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [sending, setSending] = useState(false)
@@ -89,6 +91,7 @@ const RegisterPage = ({ reset = false }: { reset?: boolean }) => {
     if (password.length < MIN_PASSWORD_LENGTH) found.password = '密码至少 8 位'
     if (config?.inviteRequired && !invite.trim()) found.invite = '请输入邀请码'
     setErrors(found)
+    setRegistered(false)
     if (Object.keys(found).length > 0) return
     setBusy(true)
     try {
@@ -109,7 +112,8 @@ const RegisterPage = ({ reset = false }: { reset?: boolean }) => {
       reloadCloudState()
       navigate('/', { replace: true })
     } catch (error) {
-      setErrors({ form: messageOf(error) })
+      if (error instanceof EmailRegisteredError) setRegistered(true)
+      else setErrors({ form: messageOf(error) })
       setBusy(false)
     }
   }
@@ -180,6 +184,34 @@ const RegisterPage = ({ reset = false }: { reset?: boolean }) => {
           disabled={busy}
           onChange={(event) => setInvite(event.target.value)}
         />
+      )}
+      {registered && (
+        <div
+          role="alert"
+          className="rh-fade"
+          style={{ fontSize: 14, color: t.bad, lineHeight: 1.5 }}
+        >
+          该邮箱已注册，请直接
+          <LinkButton
+            onClick={() =>
+              navigate('/login', {
+                replace: true,
+                state: { email: email.trim() },
+              })
+            }
+          >
+            登录
+          </LinkButton>
+          。如忘记密码，可
+          <LinkButton
+            onClick={() =>
+              navigate('/reset-password', { state: { email: email.trim() } })
+            }
+          >
+            重新设置
+          </LinkButton>
+          。
+        </div>
       )}
       {errors.form && (
         <div

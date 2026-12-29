@@ -83,18 +83,29 @@ fn download_sources(url: &tauri::Url) -> Vec<tauri::Url> {
     sources
 }
 
+/// A place that has the package.
+pub struct Source {
+    pub update: Update,
+    /// Neither its address nor its errors, which contain the address, go into the log.
+    pub private: bool,
+}
+
 /// Tries every source with a throughput floor, then again stopping only on a stall, so a link
 /// that is slow everywhere still finishes.
-pub async fn download(
-    update: &Update,
-    sources: &[tauri::Url],
-    on_event: impl Fn(DownloadEvent) + Sync,
-) -> Result<Vec<u8>> {
+pub async fn download(sources: &[Source], on_event: impl Fn(DownloadEvent) + Sync) -> Result<Vec<u8>> {
     let mut last_error = None;
     for floor in [MIN_PROGRESS, 1] {
-        for url in sources {
+        for Source { update, private } in sources {
+            let url = if *private {
+                "the app's own entry"
+            } else {
+                update.download_url.as_str()
+            };
             logging!(info, Type::System, "Downloading update v{} from {url}", update.version);
-            match download_from(update, url, floor, &on_event).await {
+            let result = download_from(update, floor, &on_event)
+                .await
+                .map_err(|e| if *private { anyhow::anyhow!("no package") } else { e });
+            match result {
                 Ok(bytes) => {
                     on_event(DownloadEvent::Finished);
                     return Ok(bytes);
@@ -109,14 +120,7 @@ pub async fn download(
     Err(last_error.unwrap_or_else(|| anyhow::anyhow!("no update download source")))
 }
 
-async fn download_from(
-    update: &Update,
-    url: &tauri::Url,
-    floor: u64,
-    on_event: &(impl Fn(DownloadEvent) + Sync),
-) -> Result<Vec<u8>> {
-    let mut source = update.clone();
-    source.download_url = url.clone();
+async fn download_from(source: &Update, floor: u64, on_event: &(impl Fn(DownloadEvent) + Sync)) -> Result<Vec<u8>> {
     let received = AtomicU64::new(0);
     let mut started = false;
     let fetch = source.download(

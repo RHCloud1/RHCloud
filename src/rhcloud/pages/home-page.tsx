@@ -36,7 +36,6 @@ import {
 import { isIpv4Only, nodeDisplayName } from '../node-name'
 import { storage } from '../storage'
 import { loadStore } from '../store-model'
-import { openPanel } from '../sync'
 import {
   BRAND_BLUE,
   BRAND_GRADIENT,
@@ -45,6 +44,7 @@ import {
   SIZE,
   useRhTokens,
 } from '../theme'
+import { openTickets } from '../ticket-model'
 
 const ModeSwitch = () => {
   const { mode, setMode } = useClashMode()
@@ -483,11 +483,8 @@ const AccountCard = () => {
             同步失败：{error}
             {error !== NETWORK_ERROR && (
               <>
-                {' 重试还不行，请到官网'}
-                <LinkButton
-                  onClick={() => void openPanel('ticket')}
-                  style={{ fontSize: 13 }}
-                >
+                {' 重试还不行，请'}
+                <LinkButton onClick={openTickets} style={{ fontSize: 13 }}>
                   提交工单
                 </LinkButton>
               </>

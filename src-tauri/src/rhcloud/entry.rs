@@ -3,7 +3,8 @@
 //! This repository is public, so what it consists of is not in here: the build passes it in
 //! `RHCLOUD_ENTRY`, a JSON object with the fields of [`Config`]. Without it, and also while this
 //! way doesn't work, every function answers `None` and the caller uses the panel's domains. Only
-//! the interface of the panel and its shop is reachable through it, never the user's own traffic.
+//! the interface of the panel and its shop and the packages of this app are reachable through it,
+//! never the user's own traffic.
 
 use crate::utils::network::{DEFAULT_USER_AGENT, HttpResponse, NetworkManager};
 use clash_verge_logging::{Type, logging};
@@ -11,7 +12,7 @@ use futures::{StreamExt as _, stream::FuturesUnordered};
 use parking_lot::Mutex;
 use reqwest::{
     Client, Method, StatusCode,
-    header::{HeaderMap, HeaderValue, USER_AGENT},
+    header::{HeaderMap, HeaderName, HeaderValue, USER_AGENT},
 };
 use serde_yaml_ng::{Mapping, Value};
 use std::{
@@ -97,6 +98,8 @@ struct Link {
     id: u64,
     config: &'static Config,
     host: String,
+    /// None for the one that the system's DNS names.
+    address: Option<IpAddr>,
     client: Client,
 }
 
@@ -173,6 +176,28 @@ pub async fn subscription(url: &Url, user_agent: Option<&str>, timeout: Duration
         failed("the entry can't reach the panel");
     }
     None
+}
+
+/// What another client needs to fetch a file through here. None of it belongs in the log.
+pub struct Route {
+    pub url: Url,
+    pub headers: HeaderMap,
+    pub host: String,
+    pub address: Option<SocketAddr>,
+}
+
+/// The way to a file of the download site; `path` starts with a slash.
+pub async fn route(path: &str) -> Option<Route> {
+    let link = link().await?;
+    let name = HeaderName::from_bytes(link.config.header.as_bytes()).ok()?;
+    let mut key = HeaderValue::from_str(&link.config.key).ok()?;
+    key.set_sensitive(true);
+    Some(Route {
+        url: Url::parse(&format!("https://{}{path}", link.host)).ok()?,
+        headers: HeaderMap::from_iter([(name, key)]),
+        address: link.address.map(|address| SocketAddr::new(address, 443)),
+        host: link.host,
+    })
 }
 
 /// In TUN mode the core also gets this app's own connections. They stay direct, so that an expired
@@ -325,11 +350,12 @@ async fn link() -> Option<Link> {
     if slot.is_none() && !paused() {
         let hosts = all_hosts(&LEARNED.lock().hosts, &config.hosts);
         for names in hosts.chunks(HOSTS_AT_ONCE) {
-            if let Some((host, client)) = race(config, names).await {
+            if let Some((host, address, client)) = race(config, names).await {
                 *slot = Some(Link {
                     id: LINK_ID.fetch_add(1, Ordering::Relaxed),
                     config,
                     host,
+                    address,
                     client,
                 });
                 break;
@@ -361,7 +387,7 @@ fn all_hosts(learned: &[String], built_in: &[String]) -> Vec<String> {
 }
 
 /// Asks every address for each of `names` at once, and those from the system's DNS as well.
-async fn race(config: &Config, names: &[String]) -> Option<(String, Client)> {
+async fn race(config: &Config, names: &[String]) -> Option<(String, Option<IpAddr>, Client)> {
     let tls = NetworkManager::build_static_webpki_tls_config().ok()?;
     let mut targets: Vec<(String, Option<IpAddr>)> = Vec::new();
     for host in names {
@@ -377,7 +403,7 @@ async fn race(config: &Config, names: &[String]) -> Option<(String, Client)> {
                 let response = client.get(format!("https://{host}{RACE_PATH}")).send().await.ok()?;
                 // Read to the end, so that the connection can carry the next request.
                 response.bytes().await.ok()?;
-                Some((host, client))
+                Some((host, address, client))
             }
         })
         .collect::<FuturesUnordered<_>>();

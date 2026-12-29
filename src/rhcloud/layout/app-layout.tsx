@@ -12,6 +12,7 @@ import { CheckoutDialog } from '../components/checkout-dialog'
 import { ConfirmDialog } from '../components/confirm-dialog'
 import { GiftCardDialog } from '../components/gift-card-dialog'
 import { StageDialog } from '../components/stage-dialog'
+import { TicketDialog } from '../components/ticket-dialog'
 import { LinkButton } from '../components/ui'
 import { UpdateDialog } from '../components/update-dialog'
 import {
@@ -296,6 +297,7 @@ export const AppLayout = () => {
       {/* Here and not on a page: an order goes on while the user looks at something else. */}
       <CheckoutDialog />
       <GiftCardDialog />
+      <TicketDialog />
       <StageDialog />
       <UpdateDialog />
       <ConfirmDialog />

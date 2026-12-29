@@ -29,6 +29,7 @@ import { markOutdated, type Reloader } from './state'
 import { hasFreshSession, storage } from './storage'
 import { resetStore } from './store-model'
 import { hasProfile, signOut } from './sync'
+import { resetTickets } from './ticket-model'
 import { lookForUpdate } from './update'
 
 const AUTO_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000
@@ -39,6 +40,7 @@ const endSession = async () => {
   resetStore()
   resetAccount()
   resetGift()
+  resetTickets()
   reloadCloudState()
 }
 
