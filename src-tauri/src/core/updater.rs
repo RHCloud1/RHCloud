@@ -90,6 +90,16 @@ pub struct Source {
     pub private: bool,
 }
 
+pub fn public_sources(update: &Update, urls: &[tauri::Url]) -> Vec<Source> {
+    urls.iter()
+        .map(|url| {
+            let mut update = update.clone();
+            update.download_url = url.clone();
+            Source { update, private: false }
+        })
+        .collect()
+}
+
 /// Tries every source with a throughput floor, then again stopping only on a stall, so a link
 /// that is slow everywhere still finishes.
 pub async fn download(sources: &[Source], on_event: impl Fn(DownloadEvent) + Sync) -> Result<Vec<u8>> {
@@ -214,7 +224,7 @@ impl SilentUpdater {
             .await?
             .filter(|update| update.version == version)
             .with_context(|| format!("v{version} is no longer offered"))?;
-        let bytes = download(&update, &download_sources(&update.download_url), on_event).await?;
+        let bytes = download(&public_sources(&update, &download_sources(&update.download_url)), on_event).await?;
         Ok((update, bytes))
     }
 

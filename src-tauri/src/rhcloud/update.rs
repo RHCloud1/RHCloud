@@ -2,7 +2,7 @@
 //! new; here only a package that carries the signature of our key gets installed.
 
 use super::entry;
-use crate::core::updater::{DownloadEvent, SilentUpdater, Source, download};
+use crate::core::updater::{DownloadEvent, SilentUpdater, Source, download, public_sources};
 use anyhow::{Context as _, Result};
 use tauri::{AppHandle, Url};
 use tauri_plugin_updater::{Update, UpdaterBuilder};
@@ -49,14 +49,7 @@ async fn prepare(
             .with_context(|| format!("v{} is not newer than this version", package.version))
     };
     let update = restore(SilentUpdater::builder(app_handle).await)?;
-    let mut sources: Vec<Source> = urls
-        .iter()
-        .map(|url| {
-            let mut update = update.clone();
-            update.download_url = url.clone();
-            Source { update, private: false }
-        })
-        .collect();
+    let mut sources = public_sources(&update, &urls);
     // The last resort, for when all of the download site's domains are blocked.
     if let Some(route) = entry::route(first.path()).await {
         let mut builder = SilentUpdater::builder(app_handle).await;
