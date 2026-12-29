@@ -1,5 +1,5 @@
 import { useLockFn } from 'ahooks'
-import { type ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
 
 import { useServiceInstaller } from '@/hooks/use-service-installer'
@@ -7,6 +7,7 @@ import { useServiceUninstaller } from '@/hooks/use-service-uninstaller'
 import { useSystemState } from '@/hooks/use-system-state'
 import { useVerge } from '@/hooks/use-verge'
 import { showNotice } from '@/services/notice-service'
+import { version } from '@root/package.json'
 
 import {
   Button,
@@ -19,6 +20,7 @@ import {
 import { useCloud } from '../hooks'
 import { storage } from '../storage'
 import { SIZE, useRhTokens } from '../theme'
+import { checkForUpdate, openUpdate, updateState } from '../update'
 
 const THEMES = [
   { value: 'light', label: '浅色' },
@@ -99,6 +101,13 @@ const SettingsPage = () => {
     )
   })
   const onLogout = useLockFn(logout)
+  const { update } = updateState.useValue()
+  const [checking, setChecking] = useState(false)
+  const onCheckUpdate = useLockFn(async () => {
+    setChecking(true)
+    await checkForUpdate()
+    setChecking(false)
+  })
 
   const themeMode = verge?.theme_mode ?? 'system'
 
@@ -197,6 +206,39 @@ const SettingsPage = () => {
             <Button variant="danger" onClick={onLogout} style={{ width: 112 }}>
               退出登录
             </Button>
+          </Row>
+        </Section>
+
+        <Section title="关于">
+          <Row
+            title={
+              <>
+                <div>版本 {version}</div>
+                {update && (
+                  <div style={{ fontSize: 13, color: t.link }}>
+                    有新版本 {update.version}
+                  </div>
+                )}
+              </>
+            }
+          >
+            {update ? (
+              <Button
+                variant="primary"
+                onClick={openUpdate}
+                style={{ width: 112 }}
+              >
+                更新
+              </Button>
+            ) : (
+              <Button
+                loading={checking}
+                onClick={onCheckUpdate}
+                style={{ width: 112 }}
+              >
+                检查更新
+              </Button>
+            )}
           </Row>
         </Section>
       </div>

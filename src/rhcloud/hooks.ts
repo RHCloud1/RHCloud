@@ -17,7 +17,7 @@ import { requestService } from '@/services/service-request'
 import { getRecord, type ProxyGroupView } from '@/types/proxy-view'
 
 import { resetAccount } from './account-model'
-import { subscriptionStatus, updateDomainStatusIfDue } from './api'
+import { subscriptionStatus } from './api'
 import {
   cloudState,
   refreshInfo,
@@ -29,6 +29,7 @@ import { markOutdated, type Reloader } from './state'
 import { hasFreshSession, storage } from './storage'
 import { resetStore } from './store-model'
 import { hasProfile, signOut } from './sync'
+import { lookForUpdate } from './update'
 
 const AUTO_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000
 
@@ -68,7 +69,7 @@ export const useAutoSync = () => {
   useEffect(() => {
     const check = async () => {
       if (!hasFreshSession()) return
-      void updateDomainStatusIfDue()
+      void lookForUpdate()
       const due =
         Date.now() - storage.lastSyncAt > AUTO_SYNC_INTERVAL_MS ||
         !(await hasProfile().catch(() => true))

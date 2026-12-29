@@ -18,11 +18,7 @@ export {
   UnconfirmedError,
 }
 export { activeBaseUrl, isKnownPanelUrl, normalizeKnownUrl }
-export {
-  checkLine,
-  ensureReachableBaseUrl,
-  updateDomainStatusIfDue,
-} from './request'
+export { checkLine, ensureReachableBaseUrl } from './request'
 
 const LOGIN_PATH = '/api/v1/passport/auth/login'
 const REGISTER_PATH = '/api/v1/passport/auth/register'

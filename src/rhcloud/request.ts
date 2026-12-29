@@ -32,8 +32,7 @@ const SLOW_ENDPOINT_MS = 5000
 const PROBE_TIMEOUT_MS = 3000
 const DOMAIN_SELECT_TIMEOUT_MS = 6000
 const DOMAIN_POOL_SIZE = 3
-const DOMAIN_STATUS_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000
-const DOMAIN_STATUS_RETRY_MS = 24 * 60 * 60 * 1000
+const DOMAIN_STATUS_INTERVAL_MS = 24 * 60 * 60 * 1000
 
 // The raw cause (timeouts, DNS, domain names) means nothing to users.
 export const NETWORK_ERROR =
@@ -339,16 +338,23 @@ export const updateDomainConfig = async () => {
   return effective
 }
 
-/** Fetches the weekly domain check. Only through the entry, the list isn't public. */
+/**
+ * Fetches the result of the weekly domain check, which also tells the newest version of the app.
+ * Only through the entry, it isn't public. False when that didn't work.
+ */
+export const updateDomainStatus = async () => {
+  const answer = await tryEntry(DOMAIN_STATUS_PATH, {})
+  const status = answer && parseDomainStatus(answer.text)
+  storage.domainStatusNext = Date.now() + DOMAIN_STATUS_INTERVAL_MS
+  if (!answer || !status) return false
+  applyDomainStatus(answer.text, status)
+  return true
+}
+
 export const updateDomainStatusIfDue = async () => {
   const wait = storage.domainStatusNext - Date.now()
   // A longer wait than ever set means that the clock was changed.
-  if (wait > 0 && wait <= DOMAIN_STATUS_INTERVAL_MS) return
-  const answer = await tryEntry(DOMAIN_STATUS_PATH, {})
-  const status = answer && parseDomainStatus(answer.text)
-  storage.domainStatusNext =
-    Date.now() + (status ? DOMAIN_STATUS_INTERVAL_MS : DOMAIN_STATUS_RETRY_MS)
-  if (answer && status) applyDomainStatus(answer.text, status)
+  if (wait <= 0 || wait > DOMAIN_STATUS_INTERVAL_MS) await updateDomainStatus()
 }
 
 /** For the login page: finds out whether the panel can be reached, and gets the way there ready. */

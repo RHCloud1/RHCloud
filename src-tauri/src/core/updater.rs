@@ -7,10 +7,11 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::Duration,
 };
-use tauri_plugin_updater::{Update, UpdaterExt as _};
+use tauri_plugin_updater::{Update, UpdaterBuilder, UpdaterExt as _};
 use tokio_util::sync::CancellationToken;
 
-/// RHCloud never looks for updates by itself, so upstream's startup check and cache are gone.
+/// What is new comes from RHCloud's own server, see `rhcloud::update`. Upstream's startup check and
+/// cache are gone, and its own way of asking has no address to ask.
 pub struct SilentUpdater {
     manual_cancel: Mutex<Option<CancellationToken>>,
 }
@@ -84,11 +85,14 @@ fn download_sources(url: &tauri::Url) -> Vec<tauri::Url> {
 
 /// Tries every source with a throughput floor, then again stopping only on a stall, so a link
 /// that is slow everywhere still finishes.
-async fn download(update: &Update, on_event: impl Fn(DownloadEvent) + Sync) -> Result<Vec<u8>> {
-    let sources = download_sources(&update.download_url);
+pub async fn download(
+    update: &Update,
+    sources: &[tauri::Url],
+    on_event: impl Fn(DownloadEvent) + Sync,
+) -> Result<Vec<u8>> {
     let mut last_error = None;
     for floor in [MIN_PROGRESS, 1] {
-        for url in &sources {
+        for url in sources {
             logging!(info, Type::System, "Downloading update v{} from {url}", update.version);
             match download_from(update, url, floor, &on_event).await {
                 Ok(bytes) => {
@@ -140,9 +144,9 @@ async fn download_from(
 }
 
 impl SilentUpdater {
-    /// Checks the server; Windows receives `/LANG` to suppress the NSIS language dialog,
-    /// see `packages/windows/installer.nsi`.
-    async fn check(app_handle: &tauri::AppHandle) -> Result<Option<Update>> {
+    /// Windows receives `/LANG` to suppress the NSIS language dialog, see
+    /// `packages/windows/installer.nsi`.
+    pub async fn builder(app_handle: &tauri::AppHandle) -> UpdaterBuilder {
         let updater_builder = app_handle.updater_builder();
         #[cfg(target_os = "windows")]
         let updater_builder = {
@@ -150,7 +154,11 @@ impl SilentUpdater {
             let lang_id = nsis_language_id(&clash_verge_i18n::current_language(verge_lang.as_deref()));
             updater_builder.installer_arg(format!("/LANG={lang_id}"))
         };
-        Ok(updater_builder.build()?.check().await?)
+        updater_builder
+    }
+
+    async fn check(app_handle: &tauri::AppHandle) -> Result<Option<Update>> {
+        Ok(Self::builder(app_handle).await.build()?.check().await?)
     }
 
     async fn install(update: Update, bytes: Vec<u8>) -> Result<()> {
@@ -164,10 +172,20 @@ impl SilentUpdater {
         version: &str,
         on_event: impl Fn(DownloadEvent) + Sync,
     ) -> Result<bool> {
+        self.install_prepared(version, Self::prepare_install(app_handle, version, on_event))
+            .await
+    }
+
+    /// Runs `prepare` until `cancel_download`, then installs what it got.
+    pub async fn install_prepared(
+        &self,
+        version: &str,
+        prepare: impl Future<Output = Result<(Update, Vec<u8>)>>,
+    ) -> Result<bool> {
         let cancel = CancellationToken::new();
         *self.manual_cancel.lock() = Some(cancel.clone());
         let prepared = tokio::select! {
-            prepared = Self::prepare_install(app_handle, version, on_event) => Some(prepared),
+            prepared = prepare => Some(prepared),
             () = cancel.cancelled() => None,
         };
         // `cancel_download` cancels under the lock, so once the token is taken back its state is
@@ -192,7 +210,7 @@ impl SilentUpdater {
             .await?
             .filter(|update| update.version == version)
             .with_context(|| format!("v{version} is no longer offered"))?;
-        let bytes = download(&update, on_event).await?;
+        let bytes = download(&update, &download_sources(&update.download_url), on_event).await?;
         Ok((update, bytes))
     }
 

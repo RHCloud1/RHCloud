@@ -31,10 +31,8 @@
   "identifier": "cc.rhcloud.desktop",
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQyOEMyRjBCQkVGOUJEREYKUldUZnZmbStDeStNMHU5Mmo1N24xQXZwSVRYbXA2NUpzZE5oVzlqeS9Bc0t6RVV4MmtwVjBZaHgK",
-      "endpoints": [
-        "https://github.com/RHCloud1/RHCloud/releases/download/updater/update.json"
-      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERDMTJEMzg5RTY1NkIyNEQKUldSTnNsYm1pZE1TM0FkVUhPMW9RSDM5cnJVa1N4SW9sMFN4RVJEaFNQTzRZMDJuenZweWhrUU4K",
+      "endpoints": [],
       "windows": {
         "installMode": "passive"
       }

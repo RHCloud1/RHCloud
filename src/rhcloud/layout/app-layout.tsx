@@ -12,6 +12,8 @@ import { CheckoutDialog } from '../components/checkout-dialog'
 import { ConfirmDialog } from '../components/confirm-dialog'
 import { GiftCardDialog } from '../components/gift-card-dialog'
 import { StageDialog } from '../components/stage-dialog'
+import { LinkButton } from '../components/ui'
+import { UpdateDialog } from '../components/update-dialog'
 import {
   useAutoSync,
   useExpiredSession,
@@ -21,6 +23,7 @@ import {
 import { hasFreshSession, storage } from '../storage'
 import { openPanel, renewStaleSession } from '../sync'
 import { useRhTokens } from '../theme'
+import { openUpdate, updateState } from '../update'
 
 const icon = (paths: ReactNode) => (
   <svg
@@ -113,6 +116,7 @@ export const AppLayout = () => {
   const t = useRhTokens()
   const visible = useVisibility()
   const { pathname } = useLocation()
+  const { update } = updateState.useValue()
   const navIndex = NAV_ITEMS.findIndex((item) => item.to === pathname)
   const {
     response: { data: traffic },
@@ -258,7 +262,21 @@ export const AppLayout = () => {
         >
           <SpeedRow label="上传" value={traffic?.up ?? 0} />
           <SpeedRow label="下载" value={traffic?.down ?? 0} />
-          <div style={{ paddingTop: 4, fontSize: 12 }}>版本 {version}</div>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              paddingTop: 4,
+              fontSize: 12,
+            }}
+          >
+            <span>版本 {version}</span>
+            {update && (
+              <LinkButton onClick={openUpdate} style={{ fontSize: 12 }}>
+                有新版本
+              </LinkButton>
+            )}
+          </div>
         </div>
       </nav>
       <main
@@ -279,6 +297,7 @@ export const AppLayout = () => {
       <CheckoutDialog />
       <GiftCardDialog />
       <StageDialog />
+      <UpdateDialog />
       <ConfirmDialog />
     </div>
   )

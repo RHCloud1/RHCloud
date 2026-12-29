@@ -491,9 +491,10 @@ const AccountCard = () => {
         )
       )}
       <div style={{ flexGrow: 1 }} />
-      {offer && (
+      {/* What the user needs once the traffic is used up; until then a link further down will do. */}
+      {offer && exhausted && (
         <Button
-          variant={exhausted ? 'primary' : 'secondary'}
+          variant="primary"
           className="rh-press rh-fade"
           loading={entering}
           onClick={onNextMonth}
@@ -515,10 +516,26 @@ const AccountCard = () => {
           {status === 'noPlan' ? '购买套餐' : '续费'}
         </Button>
       </div>
-      <div style={{ fontSize: 12, color: t.text2 }}>
-        {lastSyncAt
-          ? `上次同步：${dayjs(lastSyncAt).fromNow()} · 每天自动更新`
-          : '还没有同步过订阅'}
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          gap: '4px 12px',
+          fontSize: 12,
+          color: t.text2,
+        }}
+      >
+        <span>
+          {lastSyncAt
+            ? `上次同步：${dayjs(lastSyncAt).fromNow()} · 每天自动更新`
+            : '还没有同步过订阅'}
+        </span>
+        {offer && !exhausted && (
+          <LinkButton onClick={onNextMonth} style={{ fontSize: 12 }}>
+            {entering ? '正在重置…' : '进入下一个月 ›'}
+          </LinkButton>
+        )}
       </div>
     </Card>
   )

@@ -233,6 +233,18 @@ export const commands = {
     __TAURI_INVOKE<string | null>('rhcloud_load_secrets'),
   rhcloudSaveSecrets: (text: string) =>
     __TAURI_INVOKE<null>('rhcloud_save_secrets', { text }),
+  /**
+   *  Downloads and installs a newer version; the app is closed on the way. False when cancelled, with
+   *  `cancel_update_download`.
+   */
+  rhcloudInstallUpdate: (
+    updatePackage: UpdatePackage,
+    onEvent: Channel<DownloadEvent>,
+  ) =>
+    __TAURI_INVOKE<boolean>('rhcloud_install_update', {
+      updatePackage,
+      onEvent,
+    }),
 }
 
 /* Types */
@@ -1027,6 +1039,14 @@ export type UnlockItem = {
   status: string
   region: string | null
   check_time: string | null
+}
+
+export type UpdatePackage = {
+  version: string
+  /**  The same file on several domains, best first. */
+  urls: string[]
+  /**  Made by minisign's rules, and for this version only. */
+  signature: string
 }
 
 export type ValidationErrorKind =

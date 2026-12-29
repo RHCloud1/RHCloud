@@ -12,6 +12,7 @@ import type {
   ListenerProbe,
   ProxyPortSettings,
   UnlockItem,
+  UpdatePackage,
   ProxyViewV1_Serialize as ProxyViewV1,
   ProfileSelection,
   ProfilePatch,
@@ -513,4 +514,13 @@ export async function rhcloudLoadSecrets() {
 
 export async function rhcloudSaveSecrets(text: string) {
   return commands.rhcloudSaveSecrets(text)
+}
+
+export async function rhcloudInstallUpdate(
+  updatePackage: UpdatePackage,
+  onEvent: (event: DownloadEvent) => void,
+) {
+  const channel = new Channel<DownloadEvent>()
+  channel.onmessage = onEvent
+  return commands.rhcloudInstallUpdate(updatePackage, channel)
 }

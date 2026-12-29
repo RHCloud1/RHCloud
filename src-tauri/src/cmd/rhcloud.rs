@@ -1,7 +1,11 @@
 use super::{CmdResult, StringifyErr as _, coded_error};
-use crate::rhcloud::{entry, secrets};
+use crate::{
+    core::updater::DownloadEvent,
+    rhcloud::{entry, secrets, update},
+};
 use reqwest::{Method, header::HeaderMap};
 use std::{collections::HashMap, time::Duration};
+use tauri::{AppHandle, ipc::Channel};
 
 #[derive(serde::Deserialize, specta::Type)]
 pub struct EntryRequest {
@@ -72,4 +76,20 @@ pub async fn rhcloud_save_secrets(text: String) -> CmdResult {
         .await
         .stringify_err()?
         .stringify_err()
+}
+
+/// Downloads and installs a newer version; the app is closed on the way. False when cancelled, with
+/// `cancel_update_download`.
+#[tauri::command]
+#[specta::specta]
+pub async fn rhcloud_install_update(
+    app_handle: AppHandle,
+    update_package: update::UpdatePackage,
+    on_event: Channel<DownloadEvent>,
+) -> CmdResult<bool> {
+    update::install(&app_handle, update_package, |event| {
+        let _ = on_event.send(event);
+    })
+    .await
+    .stringify_err()
 }

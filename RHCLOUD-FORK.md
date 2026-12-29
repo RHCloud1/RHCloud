@@ -15,7 +15,7 @@
 - 内核程序叫 `rhcloud-mihomo.exe`，1.0.10 及以前叫 `verge-mihomo.exe`，和官方 Clash Verge 同名，两个软件同时开时会互相拒绝启动内核。
 - TUN 虚拟网卡叫 `RHCloud`（`src-tauri/src/enhance/tun.rs`）。不指定时内核用默认名 `Meta`，和 Clash Verge 的是同一块网卡。
 - 安装程序直接装好 TUN 服务（`src-tauri/packages/windows/installer.nsi`），装不上也不影响安装；卸载时一起删除。安装和卸载都不再结束 Clash Verge 的内核。
-- 去掉了原版启动时检查和安装更新的部分（`src-tauri/src/core/updater.rs`）。
+- 更新改成自己的（`src/rhcloud/update.ts`、`src-tauri/src/rhcloud/update.rs`）：每天看一次有没有新版本，安装包从自己的资源站下载，签名对上才安装。原版向 GitHub 检查更新的地址已去掉（`tauri.conf.json` 里 `endpoints` 为空），原版界面里的更新代码留着但用不到。
 - 安装界面的图片由 `branding/installer-images.py` 从 logo 生成，换 logo 后重新运行一次。
 
 **打包依赖（全部改到 RHCloud1）**
@@ -32,7 +32,7 @@
 | Rust 依赖 tauri-plugin-mihomo | clash-verge-rev/tauri-plugin-mihomo | `RHCloud1/tauri-plugin-mihomo` | `src-tauri/Cargo.toml` + `Cargo.lock` |
 | Rust 依赖 tracing-estuary | Tunglies/tracing-estuary | `RHCloud1/tracing-estuary` | `Cargo.toml` + `Cargo.lock` |
 | Rust 依赖 muda | wonfen/muda | `RHCloud1/muda` | `Cargo.toml` + `Cargo.lock` |
-| 自动更新地址（尚未启用） | 原项目 | `RHCloud1/RHCloud` release `updater` | `src-tauri/tauri.conf.json` |
+| 更新包签名公钥 | 原项目 | 自己的密钥（私钥不在本仓库） | `src-tauri/tauri.conf.json` |
 
 - Rust 依赖都固定在原作者当时的同一 commit，代码没改。
 - 内核 zip 的 sha256 与原作者 release 公布的一致；`build-deps` 里的文件校验值见其中的 `SHA256SUMS.txt`。
@@ -63,7 +63,7 @@
    - `scripts/service-release.mjs`（TUN 服务程序）
    - `Cargo.toml`、`src-tauri/Cargo.toml`（Rust 依赖）
    - `Cargo.lock`（只改 `source = "git+https://github.com/RHCloud1/..."` 这几行的地址，commit 不动）
-   - `src-tauri/tauri.conf.json`（自动更新地址）
+   - `src-tauri/tauri.conf.json`（更新包签名公钥，一般不用改）
    - `README.md`（下载链接）
 4. **RHCloud-service 那边也要改**，见它自己的 RHCLOUD-FORK.md。
 5. **设置加密变量** `RHCLOUD_ENTRY`（见上），它不会跟着仓库复制。
@@ -118,6 +118,7 @@
 | 2026-12-29 | 本行所在的提交 | 专用入口和面板的域名可以跟着每周的域名检测结果更新，不用出新版；入口一次试两个名字 | 类型检查和 99 个测试通过；已编译（运行 52536138332，测试版 v1.0.15），Windows 上未实测 |
 | 2026-12-29 | 本行所在的提交 | 忘记密码在客户端里完成（和注册同一个页面），不再打开网页；请求只发一次，没收到回应时用新密码登录一次来判断有没有改成 | 类型检查和 103 个测试通过；已编译（运行 52536138332，测试版 v1.0.15），Windows 上未实测 |
 | 2026-12-29 | 本行所在的提交 | 1.0.15：名字带 `[v4]` / `[IPv4]` 的节点显示「仅 IPv4」；软件直接连 IPv6 地址时，内核改用域名交给节点；`.lan`、`.local` 等名字用局域网自己的 DNS | 用 mihomo 1.19.36 加虚拟网卡在 Linux 上测过；类型检查和 111 个前端测试通过；已编译（运行 52536138332，测试版 v1.0.15），Windows 上未实测 |
+| 2026-12-29 | 本行所在的提交 | 应用内更新：设置里「检查更新」，有新版本时提示一次，下载后自动安装并重新打开；首页「进入下一个月」平时改成同步时间旁边的小链接，流量用完时仍是大按钮。还没构建 | 类型检查和 118 个前端测试通过，签名用官方 minisign 核对过；Rust 部分还没编译，等下次构建 |
 
 - 1.0.8 的三个提交互不依赖，可以单独回退。
 - 1.0.9 的界面依赖它前一个提交：要回退 `77169211`，先回退 `5ff8061f`。

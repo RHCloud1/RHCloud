@@ -113,7 +113,7 @@ export const storage = {
     write('domainConfigUpdatedAt', String(value))
   },
 
-  /** What the weekly check on the panel's server says about its domains, as received. */
+  /** What the panel's server says about its domains and the newest version, as received. */
   get domainStatus() {
     return read('domainStatus') ?? ''
   },
@@ -125,6 +125,13 @@ export const storage = {
   },
   set domainStatusNext(value: number) {
     write('domainStatusNext', String(value))
+  },
+  /** The version of the app that was offered to the user last. */
+  get announcedUpdate() {
+    return read('announcedUpdate') ?? ''
+  },
+  set announcedUpdate(value: string) {
+    write('announcedUpdate', value)
   },
 
   get session(): Session | null {
