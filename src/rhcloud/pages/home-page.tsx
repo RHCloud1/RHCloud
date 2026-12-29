@@ -27,7 +27,12 @@ import {
   useConnection,
   useNodeGroups,
 } from '../hooks'
-import { enterNextMonth, fetchNextMonth, type NextMonth } from '../next-month'
+import {
+  enterNextMonth,
+  fetchNextMonth,
+  type NextMonth,
+  runsLow,
+} from '../next-month'
 import { isIpv4Only, nodeDisplayName } from '../node-name'
 import { storage } from '../storage'
 import { loadStore } from '../store-model'
@@ -318,9 +323,9 @@ const AccountCard = () => {
   const [nextMonth, setNextMonth] = useState<NextMonth | null>(null)
   const [entering, setEntering] = useState(false)
   const exhausted = status === 'trafficExhausted'
-  const usable = exhausted || status === 'active'
+  const canOffer = (exhausted || status === 'active') && runsLow(info)
   useEffect(() => {
-    if (!usable) return
+    if (!canOffer) return
     let current = true
     fetchNextMonth().then(
       (next) => {
@@ -333,8 +338,8 @@ const AccountCard = () => {
       current = false
     }
     // Every answer about the plan is a new `info`.
-  }, [usable, info])
-  const offer = usable ? nextMonth : null
+  }, [canOffer, info])
+  const offer = canOffer ? nextMonth : null
 
   const used = info ? info.upload + info.download : 0
   const total = info?.transferEnable ?? 0

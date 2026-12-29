@@ -1,6 +1,6 @@
 import { showNotice } from '@/services/notice-service'
 
-import { subscriptionStatus } from './api'
+import { subscriptionStatus, type SubscriptionInfo } from './api'
 import { cloudState, notifyError, refreshInfo, resync } from './cloud-state'
 import { requireObject, toInt } from './json'
 import { askActiveDomain, postToPanel, UnconfirmedError } from './request'
@@ -21,6 +21,12 @@ export interface NextMonth {
   /** Sent back, so that the panel never drops a second month for the same request. */
   cycleEnd: number
 }
+
+/** Only offered once more than 80% of the traffic is used: before that a reset mostly wastes it. */
+export const runsLow = (info: SubscriptionInfo | null) =>
+  info !== null &&
+  info.transferEnable > 0 &&
+  info.upload + info.download > info.transferEnable * 0.8
 
 /** Null when no whole month is left; fails when the plugin is not installed or doesn't answer. */
 export const fetchNextMonth = async (): Promise<NextMonth | null> => {

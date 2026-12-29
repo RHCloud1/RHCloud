@@ -18,7 +18,7 @@ import {
   resetGift,
   resumeGiftOrder,
 } from './gift-model'
-import { enterNextMonth, fetchNextMonth } from './next-month'
+import { enterNextMonth, fetchNextMonth, runsLow } from './next-month'
 import { markOutdated } from './state'
 import { storage } from './storage'
 import { PERIODS } from './store'
@@ -465,6 +465,17 @@ describe('moving into the next month', () => {
     expect(await fetchNextMonth()).toBeNull()
     server.refuse['/api/v1/month-cycle/status'] = 'no such plugin'
     await expect(fetchNextMonth()).rejects.toThrow('no such plugin')
+  })
+
+  it('is not offered before more than 80% of the traffic is used', () => {
+    const info = cloudState.get().info!
+    const at = (upload: number, download: number, transferEnable = 100) =>
+      runsLow({ ...info, upload, download, transferEnable })
+    expect(at(10, 70)).toBe(false)
+    expect(at(11, 70)).toBe(true)
+    expect(at(20, 90)).toBe(true)
+    expect(at(0, 0, 0)).toBe(false)
+    expect(runsLow(null)).toBe(false)
   })
 
   it('brings the traffic back and fetches the nodes', async () => {
