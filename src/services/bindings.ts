@@ -321,6 +321,9 @@ export type EntryRequest = {
   timeout_ms: number
   /**  For a request that must not happen twice: it goes out once, right after this was answered. */
   probe_path: string | null
+  /**  What the panel announced: names to reach the server by, and its own domains. */
+  entry_hosts: string[]
+  panel_hosts: string[]
 }
 
 export type EntryResponse = {

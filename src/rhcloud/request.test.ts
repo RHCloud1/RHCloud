@@ -64,6 +64,21 @@ describe('reading', () => {
     expect(domain).not.toHaveBeenCalled()
   })
 
+  it('uses what the weekly check announced, without a new version', async () => {
+    const status = {
+      version: 1,
+      entries: ['entry.test'],
+      domains: [{ url: 'https://new.test' }],
+    }
+    localStorage.setItem('rhcloud.domainStatus', JSON.stringify(status))
+    domains({ 'https://new.test': () => respond(200, ok) })
+    expect((await ask('/api/v1/x')).data.x).toBe(1)
+    expect(entry.mock.calls[0][0]).toMatchObject({
+      entry_hosts: ['entry.test'],
+      panel_hosts: ['new.test'],
+    })
+  })
+
   it('goes on to the domains and skips one that shows a page', async () => {
     domains({
       'https://cad.rhcloud.cc': () => respond(200, page),

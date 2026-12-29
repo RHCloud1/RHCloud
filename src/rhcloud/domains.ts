@@ -53,7 +53,12 @@ export interface DomainStatus {
   baseUrls: string[]
   /** Probably blocked in China, or down. */
   doubtful: Set<string>
+  /** Names for the app's own entry, best first; they replace a name without a new version. */
+  entryHosts: string[]
 }
+
+const HOST_NAME = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/
+const MAX_ENTRY_HOSTS = 8
 
 /**
  * The result of the weekly check on the panel's server. That check runs abroad and misses a lot, so
@@ -80,6 +85,12 @@ export const parseDomainStatus = (text: string): DomainStatus | null => {
     doubtful: new Set(
       domains.filter(({ doubtful }) => doubtful).map(({ baseUrl }) => baseUrl),
     ),
+    entryHosts: unique(
+      (Array.isArray(root.entries) ? (root.entries as unknown[]) : []).filter(
+        (host): host is string =>
+          typeof host === 'string' && HOST_NAME.test(host),
+      ),
+    ).slice(0, MAX_ENTRY_HOSTS),
   }
 }
 
@@ -98,15 +109,26 @@ export const doubtfulLast = (
 
 const configuredBaseUrls = () => {
   const status = parseDomainStatus(storage.domainStatus)
-  const baseUrls = FETCH_DOMAIN_CONFIG
-    ? unique([
-        normalizeBaseUrl(storage.remoteDefaultBaseUrl),
-        ...storage.remoteDomains.map(normalizeBaseUrl),
-        ...(status?.baseUrls ?? []),
-        ...BUILT_IN_BASE_URLS,
-      ])
-    : BUILT_IN_BASE_URLS
+  const baseUrls = unique([
+    ...(FETCH_DOMAIN_CONFIG
+      ? [
+          normalizeBaseUrl(storage.remoteDefaultBaseUrl),
+          ...storage.remoteDomains.map(normalizeBaseUrl),
+        ]
+      : []),
+    ...(status?.baseUrls ?? []),
+    ...BUILT_IN_BASE_URLS,
+  ])
   return doubtfulLast(orderBaseUrls(baseUrls), status)
+}
+
+/** What the last check announced, for the app's own entry. */
+export const announcedHosts = () => {
+  const status = parseDomainStatus(storage.domainStatus)
+  return {
+    entry_hosts: status?.entryHosts ?? [],
+    panel_hosts: (status?.baseUrls ?? []).map((url) => new URL(url).host),
+  }
 }
 
 export const activeBaseUrl = () => {

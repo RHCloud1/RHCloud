@@ -36,12 +36,16 @@ const PAUSES: [Duration; 2] = [Duration::from_secs(60), Duration::from_secs(5 * 
 /// Answered by the network in front of the server, the server itself isn't asked.
 const RACE_PATH: &str = "/cdn-cgi/trace";
 
-/// Subscription links on these domains may be fetched through here.
+/// How many names are tried at the same time.
+const HOSTS_AT_ONCE: usize = 2;
+
+/// Subscription links on these domains may be fetched through here, besides those in [`Learned`].
 const PANEL_DOMAINS: [&str; 2] = ["rhcloud.cc", "ffhy.uk"];
 
 #[derive(serde::Deserialize)]
 struct Config {
-    /// Names of the server; the next one is only used when nothing answers for the one before.
+    /// Names of the server, best first; the next two are only used when nothing answers for the two
+    /// before. Those in [`Learned`] go first.
     hosts: Vec<String>,
     /// Any of them serves `hosts`, so a polluted DNS doesn't matter.
     addresses: Vec<IpAddr>,
@@ -61,6 +65,22 @@ static CONFIG: LazyLock<Option<Config>> = LazyLock::new(|| {
     }
 });
 
+/// Names that the panel announced after this version was built.
+struct Learned {
+    hosts: Vec<String>,
+    panel_hosts: Vec<String>,
+}
+
+static LEARNED: Mutex<Learned> = Mutex::new(Learned {
+    hosts: Vec::new(),
+    panel_hosts: Vec::new(),
+});
+
+/// The interface keeps what the panel announced and passes it on with every request.
+pub fn learn(hosts: Vec<String>, panel_hosts: Vec<String>) {
+    *LEARNED.lock() = Learned { hosts, panel_hosts };
+}
+
 pub struct Request {
     pub method: Method,
     /// Starts with a slash.
@@ -76,7 +96,7 @@ pub struct Request {
 struct Link {
     id: u64,
     config: &'static Config,
-    host: &'static str,
+    host: String,
     client: Client,
 }
 
@@ -128,7 +148,7 @@ pub async fn request_once(request: &Request, probe_path: String) -> reqwest::Res
 /// Fetches the subscription behind `url`, which may be on any of the panel's domains: only the path
 /// matters. `None` for foreign links and for everything that isn't a usable profile.
 pub async fn subscription(url: &Url, user_agent: Option<&str>, timeout: Duration) -> Option<HttpResponse> {
-    let path = subscription_path(url)?;
+    let path = subscription_path(url, &LEARNED.lock().panel_hosts)?;
     let user_agent = HeaderValue::from_str(user_agent.unwrap_or(DEFAULT_USER_AGENT)).ok()?;
     let started = Instant::now();
     let response = attempt(&Request {
@@ -187,12 +207,13 @@ fn direct_rule(addresses: &[IpAddr], program: &str) -> Option<String> {
     Some(format!("AND,((OR,({addresses})),(PROCESS-NAME,{program})),DIRECT"))
 }
 
-fn subscription_path(url: &Url) -> Option<String> {
+fn subscription_path(url: &Url, panel_hosts: &[String]) -> Option<String> {
     let host = url.host_str()?;
-    let known = PANEL_DOMAINS.iter().any(|domain| {
-        host.strip_suffix(domain)
-            .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
-    });
+    let known = panel_hosts.iter().any(|panel| panel == host)
+        || PANEL_DOMAINS.iter().any(|domain| {
+            host.strip_suffix(domain)
+                .is_some_and(|rest| rest.is_empty() || rest.ends_with('.'))
+        });
     let path = url.path();
     if !known || !(path == "/api/v1/client/subscribe" || path.starts_with("/s/")) {
         return None;
@@ -302,8 +323,9 @@ async fn link() -> Option<Link> {
     let config = CONFIG.as_ref()?;
     let mut slot = LINK.lock().await;
     if slot.is_none() && !paused() {
-        for host in &config.hosts {
-            if let Some(client) = race(config, host).await {
+        let hosts = all_hosts(&LEARNED.lock().hosts, &config.hosts);
+        for names in hosts.chunks(HOSTS_AT_ONCE) {
+            if let Some((host, client)) = race(config, names).await {
                 *slot = Some(Link {
                     id: LINK_ID.fetch_add(1, Ordering::Relaxed),
                     config,
@@ -327,30 +349,42 @@ async fn forget(link: &Link) {
     }
 }
 
-/// Asks every address at once, and the one from the system's DNS as well.
-async fn race(config: &Config, host: &str) -> Option<Client> {
+/// The announced names first. The built-in ones stay as the last resort.
+fn all_hosts(learned: &[String], built_in: &[String]) -> Vec<String> {
+    let mut hosts: Vec<String> = Vec::new();
+    for host in learned.iter().chain(built_in) {
+        if !hosts.contains(host) {
+            hosts.push(host.clone());
+        }
+    }
+    hosts
+}
+
+/// Asks every address for each of `names` at once, and those from the system's DNS as well.
+async fn race(config: &Config, names: &[String]) -> Option<(String, Client)> {
     let tls = NetworkManager::build_static_webpki_tls_config().ok()?;
-    let mut attempts = config
-        .addresses
-        .iter()
-        .copied()
-        .map(Some)
-        .chain([None])
-        .map(|address| {
+    let mut targets: Vec<(String, Option<IpAddr>)> = Vec::new();
+    for host in names {
+        targets.extend(config.addresses.iter().map(|address| (host.clone(), Some(*address))));
+        targets.push((host.clone(), None));
+    }
+    let mut attempts = targets
+        .into_iter()
+        .map(|(host, address)| {
             let tls = tls.clone();
             async move {
-                let client = build_client(tls, host, address).ok()?;
+                let client = build_client(tls, &host, address).ok()?;
                 let response = client.get(format!("https://{host}{RACE_PATH}")).send().await.ok()?;
                 // Read to the end, so that the connection can carry the next request.
                 response.bytes().await.ok()?;
-                Some(client)
+                Some((host, client))
             }
         })
         .collect::<FuturesUnordered<_>>();
     let first = async {
-        while let Some(client) = attempts.next().await {
-            if client.is_some() {
-                return client;
+        while let Some(winner) = attempts.next().await {
+            if winner.is_some() {
+                return winner;
             }
         }
         None
@@ -400,12 +434,12 @@ fn failed(reason: &str) {
 #[cfg(test)]
 #[allow(clippy::expect_used, reason = "tests assert by panicking")]
 mod tests {
-    use super::{direct_rule, first_answer, is_profile, subscription_path};
+    use super::{all_hosts, direct_rule, first_answer, is_profile, subscription_path};
     use std::{future::pending, net::IpAddr, time::Duration};
     use tauri::Url;
 
     fn path_of(url: &str) -> Option<String> {
-        subscription_path(&Url::parse(url).expect("valid url"))
+        subscription_path(&Url::parse(url).expect("valid url"), &["panel.example.net".to_owned()])
     }
 
     #[tokio::test(start_paused = true)]
@@ -441,9 +475,22 @@ mod tests {
         );
         assert_eq!(path_of("https://sys.ffhy.uk/s/token").as_deref(), Some("/s/token"));
         assert_eq!(path_of("https://rhcloud.cc/s/token").as_deref(), Some("/s/token"));
+        assert_eq!(path_of("https://panel.example.net/s/token").as_deref(), Some("/s/token"));
+        assert_eq!(path_of("https://www.panel.example.net/s/token"), None);
         assert_eq!(path_of("https://notrhcloud.cc/s/token"), None);
         assert_eq!(path_of("https://rhcloud.cc.example.com/s/token"), None);
         assert_eq!(path_of("https://www.rhcloud.cc/api/v1/user/info"), None);
+    }
+
+    #[test]
+    fn announced_names_go_before_the_built_in_ones() {
+        let names = |list: &[&str]| list.iter().map(|name| (*name).to_owned()).collect::<Vec<_>>();
+        let built_in = names(&["a.example.com", "b.example.com"]);
+        assert_eq!(all_hosts(&[], &built_in), built_in);
+        assert_eq!(
+            all_hosts(&names(&["new.example.net", "b.example.com"]), &built_in),
+            names(&["new.example.net", "b.example.com", "a.example.com"])
+        );
     }
 
     #[test]

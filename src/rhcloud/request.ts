@@ -5,6 +5,7 @@ import { version } from '@root/package.json'
 
 import {
   activeBaseUrl,
+  announcedHosts,
   applyDomainStatus,
   candidateBaseUrls,
   DEFAULT_BASE_URL,
@@ -92,6 +93,7 @@ const viaEntry = async (
     body: bodyOf(options) ?? null,
     timeout_ms: options.timeoutMs ?? ENTRY_TIMEOUT_MS,
     probe_path: probePath ?? null,
+    ...announcedHosts(),
   })
   return answer && { status: answer.status, text: answer.body }
 }

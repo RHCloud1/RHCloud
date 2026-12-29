@@ -13,6 +13,9 @@ pub struct EntryRequest {
     timeout_ms: u32,
     /// For a request that must not happen twice: it goes out once, right after this was answered.
     probe_path: Option<String>,
+    /// What the panel announced: names to reach the server by, and its own domains.
+    entry_hosts: Vec<String>,
+    panel_hosts: Vec<String>,
 }
 
 #[derive(serde::Serialize, specta::Type)]
@@ -28,6 +31,7 @@ pub async fn rhcloud_request(request: EntryRequest) -> CmdResult<Option<EntryRes
     if !request.path.starts_with('/') {
         return Ok(None);
     }
+    entry::learn(request.entry_hosts, request.panel_hosts);
     let probe_path = request.probe_path;
     let request = entry::Request {
         method: if request.body.is_some() {

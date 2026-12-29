@@ -35,6 +35,15 @@ describe('panel domains', () => {
     ])
   })
 
+  it('new names for the entry come along', () => {
+    expect(parseDomainStatus(text)?.entryHosts).toEqual([])
+    const entries =
+      '"entries":["one.test","two.test","one.test","https://url.test","a.test/x","plain",1],"domains"'
+    const status = parseDomainStatus(text.replace('"domains"', entries))
+    expect(status?.entryHosts).toEqual(['one.test', 'two.test'])
+    expect(status?.baseUrls).toHaveLength(4)
+  })
+
   it('anything else is not a result', () => {
     expect(parseDomainStatus('')).toBeNull()
     expect(parseDomainStatus('{"status":"fail","message":"x"}')).toBeNull()
