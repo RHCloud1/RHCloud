@@ -13,7 +13,7 @@ import { AuthLayout } from '../components/auth-layout'
 import { Field } from '../components/field'
 import { Button, LinkButton } from '../components/ui'
 import { hasFreshSession } from '../storage'
-import { signUp, syncSubscription } from '../sync'
+import { signInWithNewPassword, signUp, syncSubscription } from '../sync'
 import { useRhTokens } from '../theme'
 
 const RESEND_SECONDS = 60
@@ -21,7 +21,8 @@ const RESEND_SECONDS = 60
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error)
 
-const RegisterPage = () => {
+/** Also sets a new password for a forgotten one: the same form without the invite code. */
+const RegisterPage = ({ reset = false }: { reset?: boolean }) => {
   const t = useRhTokens()
   const navigate = useNavigate()
   const { state } = useLocation()
@@ -37,9 +38,11 @@ const RegisterPage = () => {
   const [resendIn, setResendIn] = useState(0)
 
   useEffect(() => {
+    // The rules for new accounts: an existing one may use an email they no longer allow.
+    if (reset) return
     // Without an answer the code stays on the form: the panel says what it wants.
     fetchRegisterConfig().then(setConfig, () => {})
-  }, [])
+  }, [reset])
 
   useEffect(() => {
     if (resendIn <= 0) return
@@ -89,16 +92,19 @@ const RegisterPage = () => {
     if (Object.keys(found).length > 0) return
     setBusy(true)
     try {
-      await signUp(
-        email.trim(),
-        password,
-        asksCode ? code.trim() : '',
-        invite.trim(),
-      )
-      // A new account has no plan yet; the home page says so and leads to the store.
+      if (reset)
+        await signInWithNewPassword(email.trim(), password, code.trim())
+      else
+        await signUp(
+          email.trim(),
+          password,
+          asksCode ? code.trim() : '',
+          invite.trim(),
+        )
+      // Without a plan, like a new account, the home page says so and leads to the store.
       await syncSubscription().catch((error) => {
         if (!(error instanceof SubscriptionRequiredError))
-          console.warn('[rhcloud] sync after registration failed', error)
+          console.warn('[rhcloud] first sync failed', error)
       })
       reloadCloudState()
       navigate('/', { replace: true })
@@ -110,11 +116,13 @@ const RegisterPage = () => {
 
   return (
     <AuthLayout
-      title="注册账户"
+      title={reset ? '重设密码' : '注册账户'}
       hint={
-        suffixes.length > 0
-          ? `支持的邮箱：${suffixes.join('、')}`
-          : '注册后自动登录，选好套餐就能连接'
+        reset
+          ? '验证码会发到你的注册邮箱，改好后自动登录'
+          : suffixes.length > 0
+            ? `支持的邮箱：${suffixes.join('、')}`
+            : '注册后自动登录，选好套餐就能连接'
       }
       onSubmit={onSubmit}
     >
@@ -156,7 +164,7 @@ const RegisterPage = () => {
         </div>
       )}
       <Field
-        label="密码（至少 8 位）"
+        label={reset ? '新密码（至少 8 位）' : '密码（至少 8 位）'}
         type="password"
         autoComplete="new-password"
         value={password}
@@ -164,13 +172,15 @@ const RegisterPage = () => {
         disabled={busy}
         onChange={(event) => setPassword(event.target.value)}
       />
-      <Field
-        label={config?.inviteRequired ? '邀请码' : '邀请码（选填）'}
-        value={invite}
-        error={errors.invite}
-        disabled={busy}
-        onChange={(event) => setInvite(event.target.value)}
-      />
+      {!reset && (
+        <Field
+          label={config?.inviteRequired ? '邀请码' : '邀请码（选填）'}
+          value={invite}
+          error={errors.invite}
+          disabled={busy}
+          onChange={(event) => setInvite(event.target.value)}
+        />
+      )}
       {errors.form && (
         <div
           role="alert"
@@ -186,12 +196,18 @@ const RegisterPage = () => {
         loading={busy}
         style={{ height: 46, flexShrink: 0, fontSize: 16 }}
       >
-        {busy ? '正在注册…' : '注册并登录'}
+        {reset
+          ? busy
+            ? '正在重设…'
+            : '重设密码并登录'
+          : busy
+            ? '正在注册…'
+            : '注册并登录'}
       </Button>
       <div style={{ textAlign: 'center', fontSize: 14, color: t.text2 }}>
-        已有账户？
+        {reset ? '想起来了？' : '已有账户？'}
         <LinkButton onClick={() => navigate('/login', { replace: true })}>
-          登录
+          {reset ? '返回登录' : '登录'}
         </LinkButton>
       </div>
     </AuthLayout>

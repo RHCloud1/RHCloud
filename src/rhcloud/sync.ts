@@ -10,6 +10,7 @@ import {
 import { openExternalUrl } from '@/utils/open-external-url'
 
 import {
+  ApiError,
   AuthExpiredError,
   clashSubscribeUrl,
   ensureReachableBaseUrl,
@@ -19,9 +20,11 @@ import {
   panelUrls,
   quickLoginUrl,
   register,
+  resetPassword,
   subscriptionStatus,
   SubscriptionRequiredError,
   type SubscriptionInfo,
+  UnconfirmedError,
 } from './api'
 import { createAge, markOutdated } from './state'
 import { hasFreshSession, storage, type Session } from './storage'
@@ -66,6 +69,32 @@ export const signUp = async (
   inviteCode: string,
 ) => {
   const token = await register(email, password, emailCode, inviteCode)
+  startSession(email, token, password, true)
+}
+
+/**
+ * Sets a new password for a forgotten one and signs in with it. Without an answer to the change,
+ * the login tells whether it went through.
+ */
+export const signInWithNewPassword = async (
+  email: string,
+  password: string,
+  emailCode: string,
+) => {
+  const confirmed = await resetPassword(email, password, emailCode).then(
+    () => true,
+    (error) => {
+      if (error instanceof UnconfirmedError) return false
+      throw error
+    },
+  )
+  const token = await login(email, password).catch((error) => {
+    throw new ApiError(
+      confirmed
+        ? `密码已重设，但登录没有成功：${error instanceof Error ? error.message : error} 请返回登录页，用新密码登录。`
+        : '没有收到回应，密码可能已经改了。请先返回登录页，用新密码登录试试；不行再重新获取验证码。',
+    )
+  })
   startSession(email, token, password, true)
 }
 
@@ -119,8 +148,6 @@ const openInBrowser = async (link: () => string | Promise<string>) => {
   await ensureReachableBaseUrl().catch(() => {})
   await openExternalUrl(await link())
 }
-
-export const openForgotPassword = () => openInBrowser(panelUrls.forgetPassword)
 
 /** Opens a panel page in the browser, signed in when the panel hands out a login link. */
 export const openPanel = async (page: 'dashboard' | 'plan' | 'ticket') => {

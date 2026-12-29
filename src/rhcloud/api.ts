@@ -6,6 +6,7 @@ import {
   AuthExpiredError,
   LoginRefusedError,
   NETWORK_ERROR,
+  postToPanel,
   UnconfirmedError,
 } from './request'
 
@@ -25,6 +26,7 @@ export {
 
 const LOGIN_PATH = '/api/v1/passport/auth/login'
 const REGISTER_PATH = '/api/v1/passport/auth/register'
+const FORGET_PATH = '/api/v1/passport/auth/forget'
 const SEND_EMAIL_CODE_PATH = '/api/v1/passport/comm/sendEmailVerify'
 const GUEST_CONFIG_PATH = '/api/v1/guest/comm/config'
 const SUBSCRIBE_INFO_PATH = '/api/v1/user/getSubscribe'
@@ -124,6 +126,19 @@ export const register = async (
     }),
   )
 
+/** Sets a new password with an emailed code. Sent only once: a code that worked is used up. */
+export const resetPassword = async (
+  email: string,
+  password: string,
+  emailCode: string,
+) => {
+  await postToPanel(FORGET_PATH, '', {
+    email,
+    password,
+    email_code: emailCode,
+  })
+}
+
 export const fetchSubscription = async (
   token: string,
 ): Promise<SubscriptionInfo> => {
@@ -182,5 +197,4 @@ export const panelUrls = {
   dashboard: () => `${activeBaseUrl()}/#/dashboard`,
   plan: () => `${activeBaseUrl()}/#/plan`,
   ticket: () => `${activeBaseUrl()}/#/ticket`,
-  forgetPassword: () => `${activeBaseUrl()}/#/forgetpassword`,
 }

@@ -32,7 +32,7 @@ import {
   storeState,
   waitForGiftCard,
 } from './store-model'
-import { hasProfile, syncSubscription } from './sync'
+import { hasProfile, signInWithNewPassword, syncSubscription } from './sync'
 
 vi.mock('@tauri-apps/plugin-http', () => ({
   fetch: vi.fn(async () => {
@@ -72,6 +72,8 @@ const createServer = () => {
     /** What the panel answers to a login; empty when it accepts it. */
     loginAnswer: '',
     signedOut: false,
+    password: 'forgotten',
+    emailCode: '123456',
     orders: [] as any[],
     methods: [] as any[],
     gift: null as any,
@@ -100,6 +102,13 @@ const createServer = () => {
       if (server.loginAnswer) return fail(server.loginAnswer)
       server.signedOut = false
       return { data: { auth_data: 'new token' } }
+    },
+    '/api/v1/passport/auth/forget': (form) => {
+      if (form.get('email_code') !== server.emailCode)
+        return fail('邮箱验证码有误')
+      server.emailCode = ''
+      server.password = form.get('password') ?? ''
+      return { data: true }
     },
     '/api/v1/user/getSubscribe': () =>
       server.signedOut
@@ -386,6 +395,50 @@ describe('the subscription on this computer', () => {
     expect(await hasProfile()).toBe(true)
     vi.mocked(getProfiles).mockResolvedValueOnce({ items: [] })
     expect(await hasProfile()).toBe(false)
+  })
+})
+
+describe('a forgotten password', () => {
+  const FORGET = '/api/v1/passport/auth/forget'
+  const LOGIN = '/api/v1/passport/auth/login'
+  const reset = (code = '123456') =>
+    signInWithNewPassword(EMAIL, 'new password', code)
+
+  beforeEach(() => {
+    storage.session = null
+  })
+
+  it('is replaced and signs in', async () => {
+    await reset()
+    expect(server.password).toBe('new password')
+    expect(storage.session).toMatchObject({
+      email: EMAIL,
+      token: 'new token',
+      password: 'new password',
+    })
+  })
+
+  it('stays when the code is wrong', async () => {
+    await expect(reset('000000')).rejects.toThrow('邮箱验证码有误')
+    expect(server.password).toBe('forgotten')
+    expect(count(server, LOGIN)).toBe(0)
+    expect(storage.session).toBeNull()
+  })
+
+  it('is sent once, and the login settles a lost answer', async () => {
+    server.loseAnswerOf = FORGET
+    await reset()
+    expect(count(server, FORGET)).toBe(1)
+    expect(storage.session?.password).toBe('new password')
+  })
+
+  it('says what is known when the login fails as well', async () => {
+    server.loginAnswer = '该账户已被停止使用'
+    await expect(reset()).rejects.toThrow('密码已重设')
+    server.emailCode = '123456'
+    server.loseAnswerOf = FORGET
+    await expect(reset()).rejects.toThrow('密码可能已经改了')
+    expect(storage.session).toBeNull()
   })
 })
 

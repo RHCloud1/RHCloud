@@ -17,7 +17,8 @@ export const router = createBrowserRouter([
     Component: RhShell,
     children: [
       { path: 'login', Component: LoginPage },
-      { path: 'register', Component: RegisterPage },
+      { path: 'register', element: <RegisterPage key="register" /> },
+      { path: 'reset-password', element: <RegisterPage key="reset" reset /> },
       {
         Component: AppLayout,
         children: [

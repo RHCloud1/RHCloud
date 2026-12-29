@@ -7,7 +7,7 @@ import { AuthLayout } from '../components/auth-layout'
 import { Field } from '../components/field'
 import { Button, LinkButton } from '../components/ui'
 import { hasFreshSession, storage } from '../storage'
-import { openForgotPassword, signIn, syncSubscription } from '../sync'
+import { signIn, syncSubscription } from '../sync'
 import { useRhTokens } from '../theme'
 
 const LoginPage = () => {
@@ -101,7 +101,11 @@ const LoginPage = () => {
           />
           记住密码
         </label>
-        <LinkButton onClick={() => void openForgotPassword()}>
+        <LinkButton
+          onClick={() =>
+            navigate('/reset-password', { state: { email: email.trim() } })
+          }
+        >
           忘记密码？
         </LinkButton>
       </div>
