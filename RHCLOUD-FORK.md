@@ -43,7 +43,7 @@
 
 入口的地址和密钥不在代码里，构建时从 Actions 加密变量 `RHCLOUD_ENTRY` 读取（一行 JSON，格式见 `src-tauri/src/rhcloud/entry.rs` 的 `Config`，内容另存在私有仓库里）。变量没设置或不完整时，工作流第一步就会报错。本机开发不设也能运行，客户端只用面板域名。
 
-**软件内的教程视频**（1.0.18 起，未构建；`src-tauri/src/rhcloud/video.rs`、`src/rhcloud/components/video-guide.tsx`）
+**软件内的教程视频**（1.0.18 起；`src-tauri/src/rhcloud/video.rs`、`src/rhcloud/components/video-guide.tsx`）
 
 - 购买礼品卡的窗口里有一行「如何购买 USDT」，点「看视频」才加载，就地播放。网页组件用 `rhvideo` 协议向软件要数据，自己不联网。
 - 连着节点时走节点，没连或节点不通时走专用入口，不直连资源站（站长要求），入口也不通就显示加载失败。没有设置 `RHCLOUD_ENTRY` 的构建放不了视频。
