@@ -239,6 +239,9 @@ pub fn run() -> std::process::ExitCode {
 
             Ok(())
         })
+        .register_asynchronous_uri_scheme_protocol(rhcloud::video::SCHEME, |_, request, responder| {
+            AsyncHandler::spawn(move || async move { responder.respond(rhcloud::video::respond(request).await) });
+        })
         .invoke_handler(app_init::generate_handlers());
 
     // macOS 内存压力下 WKWebView 渲染进程可能被系统终止（表现为白屏），

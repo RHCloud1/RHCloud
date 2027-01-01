@@ -6,3 +6,4 @@ pub mod network;
 pub mod node_name;
 pub mod secrets;
 pub mod update;
+pub mod video;

@@ -3,16 +3,17 @@
 //! This repository is public, so what it consists of is not in here: the build passes it in
 //! `RHCLOUD_ENTRY`, a JSON object with the fields of [`Config`]. Without it, and also while this
 //! way doesn't work, every function answers `None` and the caller uses the panel's domains. Only
-//! the interface of the panel and its shop and the packages of this app are reachable through it,
-//! never the user's own traffic.
+//! the interface of the panel and its shop and the packages and videos of this app are reachable
+//! through it, never the user's own traffic.
 
+use crate::config::{Config as AppConfig, MixedPort};
 use crate::utils::network::{DEFAULT_USER_AGENT, HttpResponse, NetworkManager};
 use clash_verge_logging::{Type, logging};
 use futures::{StreamExt as _, stream::FuturesUnordered};
 use parking_lot::Mutex;
 use reqwest::{
-    Client, Method, StatusCode,
-    header::{HeaderMap, HeaderName, HeaderValue, USER_AGENT},
+    Client, Method, Proxy, StatusCode,
+    header::{CONTENT_RANGE, HeaderMap, HeaderName, HeaderValue, RANGE, USER_AGENT},
 };
 use serde_yaml_ng::{Mapping, Value};
 use std::{
@@ -31,6 +32,7 @@ const RACE_TIMEOUT: Duration = Duration::from_secs(4);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(5);
 /// Answers usually take less than one second.
 const PATIENCE: Duration = Duration::from_secs(3);
+const PART_TIMEOUT: Duration = Duration::from_secs(20);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(40);
 const PAUSES: [Duration; 2] = [Duration::from_secs(60), Duration::from_secs(5 * 60)];
 
@@ -198,6 +200,74 @@ pub async fn route(path: &str) -> Option<Route> {
         address: link.address.map(|address| SocketAddr::new(address, 443)),
         host: link.host,
     })
+}
+
+pub struct FilePart {
+    pub bytes: Vec<u8>,
+    pub content_range: HeaderValue,
+}
+
+/// A client that goes through the core's local port.
+static NODE: Mutex<Option<(u16, Client)>> = Mutex::new(None);
+
+/// A part of a file of the download site: over the user's node while that is on, otherwise straight.
+/// It never falls back to the domains of the site, which should not show up on the wire.
+pub async fn file_part(path: &str, range: &str) -> Option<FilePart> {
+    let config = CONFIG.as_ref()?;
+    if let Some(client) = node_client().await {
+        let host = all_hosts(&LEARNED.lock().hosts, &config.hosts).into_iter().next()?;
+        if let Some(part) = send_part(config, &client, &host, path, range).await {
+            return Some(part);
+        }
+    }
+    let link = link().await?;
+    if let Some(part) = send_part(config, &link.client, &link.host, path, range).await {
+        return Some(part);
+    }
+    forget(&link).await;
+    let link = self::link().await?;
+    send_part(config, &link.client, &link.host, path, range).await
+}
+
+async fn send_part(config: &Config, client: &Client, host: &str, path: &str, range: &str) -> Option<FilePart> {
+    let response = client
+        .get(format!("https://{host}{path}"))
+        .header(config.header.as_str(), config.key.as_str())
+        .header(RANGE, range)
+        .timeout(PART_TIMEOUT)
+        .send()
+        .await
+        .ok()?;
+    if response.status() != StatusCode::PARTIAL_CONTENT {
+        return None;
+    }
+    let content_range = response.headers().get(CONTENT_RANGE)?.clone();
+    let bytes = response.bytes().await.ok()?.to_vec();
+    Some(FilePart { bytes, content_range })
+}
+
+/// `None` while neither the system proxy nor the TUN mode is on.
+async fn node_client() -> Option<Client> {
+    let verge = AppConfig::verge().await.latest_arc();
+    if !(verge.enable_system_proxy.unwrap_or(false) || verge.enable_tun_mode.unwrap_or(false)) {
+        return None;
+    }
+    let port = MixedPort::desired().await;
+    let known = NODE.lock().clone();
+    if let Some((_, client)) = known.filter(|(known, _)| *known == port) {
+        return Some(client);
+    }
+    let client = Client::builder()
+        .tls_backend_rustls()
+        .tls_backend_preconfigured(NetworkManager::build_static_webpki_tls_config().ok()?)
+        .proxy(Proxy::all(format!("http://127.0.0.1:{port}")).ok()?)
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(CONNECT_TIMEOUT)
+        .pool_idle_timeout(IDLE_TIMEOUT)
+        .build()
+        .ok()?;
+    *NODE.lock() = Some((port, client.clone()));
+    Some(client)
 }
 
 /// In TUN mode the core also gets this app's own connections. They stay direct, so that an expired

@@ -32,6 +32,7 @@ import { useRhTokens } from '../theme'
 
 import { Modal } from './modal'
 import { Button, LinkButton, RadioList } from './ui'
+import { VideoGuide } from './video-guide'
 
 const copy = (text: string) =>
   writeText(text).then(
@@ -354,6 +355,10 @@ export const GiftCardDialog = () => {
           <CircularProgress size={20} />
           {step.type === 'redeeming' ? '已到账，正在兑换…' : '正在连接发卡站…'}
         </div>
+      )}
+      {/* One for both steps, so that it plays on when the order is placed. */}
+      {(step.type === 'pick' || step.type === 'waiting') && (
+        <VideoGuide title="如何购买 USDT" name="guide-usdt" />
       )}
       {step.type === 'pick' && (
         <Pick step={step} need={need} forPurchase={forPurchase} />
