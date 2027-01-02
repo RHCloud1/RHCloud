@@ -1,9 +1,9 @@
-//! A way to the exchange where users buy USDT, for those who have no working plan yet: a window of
-//! its own whose requests to the exchange go through a server that refuses everything else. Where
+//! A way to the exchanges where users buy USDT, for those who have no working plan yet: a window of
+//! its own whose requests to the exchanges go through a server that refuses everything else. Where
 //! that server is and what it lets through is asked from [`entry`], so none of it is in here.
 //!
 //! The core does the connecting. It gets a local port that leads to this server only, whatever mode
-//! the user has chosen, and the window uses that port for the exchange's domains.
+//! the user has chosen, and the window uses that port for the exchanges' domains.
 
 use super::entry::{self, Request};
 use crate::{core::CoreManager, utils::dirs};
@@ -16,7 +16,6 @@ use std::{net::Ipv4Addr, time::Duration};
 use tauri::{AppHandle, Manager as _, Url, WebviewUrl, WebviewWindowBuilder};
 
 const PATH: &str = "/app/channel";
-const WINDOW: &str = "channel";
 /// Unlikely to be the name of anything in a profile. Not a node to choose, so lists leave it out.
 pub const PROXY: &str = "rhcloud-channel";
 const FETCH_TIMEOUT: Duration = Duration::from_secs(12);
@@ -30,10 +29,17 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
 struct Settings {
     version: u32,
     domains: Vec<String>,
-    /// Where to sign up.
-    page: Url,
+    exchanges: Vec<Exchange>,
     /// The server as a proxy of the core.
     mihomo: Mapping,
+}
+
+#[derive(Clone, PartialEq, serde::Deserialize)]
+struct Exchange {
+    id: String,
+    name: String,
+    /// Where to sign up.
+    page: Url,
 }
 
 #[derive(Clone, PartialEq)]
@@ -43,7 +49,7 @@ struct Channel {
 }
 
 static CHANNEL: Mutex<Option<Channel>> = Mutex::new(None);
-/// Opening takes a few seconds, and there is only one window.
+/// Opening takes a few seconds, and each exchange has only one window.
 static OPENING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// Adds the channel to the core's configuration once the window has been opened.
@@ -83,16 +89,23 @@ fn push(config: &mut Mapping, key: &str, item: Mapping) {
     }
 }
 
-/// Shows the exchange's page. A window that is already there only comes to the front.
-pub async fn open(app: &AppHandle) -> Result<()> {
+/// Shows the page of an exchange. A window that is already there only comes to the front.
+pub async fn open(app: &AppHandle, id: &str) -> Result<()> {
     let _guard = OPENING.lock().await;
-    if let Some(window) = app.get_webview_window(WINDOW) {
+    let label = format!("channel-{id}");
+    if let Some(window) = app.get_webview_window(&label) {
         window.unminimize()?;
         window.show()?;
         window.set_focus()?;
         return Ok(());
     }
     let settings = fetch().await?;
+    let exchange = settings
+        .exchanges
+        .iter()
+        .find(|exchange| exchange.id == id)
+        .cloned()
+        .context("unknown exchange")?;
     let known = CHANNEL.lock().clone();
     let port = match &known {
         Some(channel) => channel.port,
@@ -111,12 +124,12 @@ pub async fn open(app: &AppHandle) -> Result<()> {
         "{BROWSER_ARGS} --proxy-pac-url=data:application/x-ns-proxy-autoconfig;base64,{}",
         STANDARD.encode(proxy_script(&channel)?)
     );
-    WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(channel.settings.page))
-        .title("欧易")
+    WebviewWindowBuilder::new(app, label, WebviewUrl::External(exchange.page))
+        .title(exchange.name)
         .inner_size(1100.0, 760.0)
         .center()
-        // A browser of its own: its arguments differ from those of the main window.
-        .data_directory(dirs::app_home_dir()?.join("channel-web"))
+        // A browser of its own: windows with different arguments can't share one.
+        .data_directory(dirs::app_home_dir()?.join("channel-web").join(id))
         .additional_browser_args(&arguments)
         .build()?;
     Ok(())
@@ -137,10 +150,14 @@ async fn fetch() -> Result<Settings> {
 
 fn parse(text: &str) -> Result<Settings> {
     let settings: Settings = serde_json::from_str(text)?;
-    if settings.version != 1 || settings.domains.is_empty() || settings.page.scheme() != "https" {
+    if settings.version != 1 || settings.domains.is_empty() || !all_https(&settings.exchanges) {
         bail!("unusable settings");
     }
     Ok(settings)
+}
+
+fn all_https(exchanges: &[Exchange]) -> bool {
+    exchanges.iter().all(|exchange| exchange.page.scheme() == "https")
 }
 
 fn free_port() -> Result<u16> {
@@ -168,7 +185,7 @@ async fn answers(port: u16) -> bool {
     tokio::net::TcpStream::connect((Ipv4Addr::LOCALHOST, port)).await.is_ok()
 }
 
-/// Everything that isn't the exchange's, such as captchas, loads as in any other browser.
+/// Everything that isn't the exchanges', such as captchas, loads as in any other browser.
 fn proxy_script(channel: &Channel) -> Result<String> {
     let domains = serde_json::to_string(&channel.settings.domains)?;
     Ok(format!(
@@ -184,7 +201,8 @@ fn proxy_script(channel: &Channel) -> Result<String> {
 mod tests {
     use super::*;
 
-    const TEXT: &str = r#"{"version":1,"domains":["a.test"],"packages":[],"page":"https://a.test/x",
+    const TEXT: &str = r#"{"version":1,"domains":["a.test"],
+        "exchanges":[{"id":"a","name":"A","package":"test.a","page":"https://a.test/x"}],
         "mihomo":{"name":"other","type":"anytls","server":"192.0.2.1","port":1}}"#;
 
     #[test]

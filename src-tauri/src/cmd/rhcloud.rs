@@ -94,9 +94,9 @@ pub async fn rhcloud_install_update(
     .stringify_err()
 }
 
-/// Opens the exchange where users buy USDT, which also works without a plan.
+/// Opens an exchange where users buy USDT, which also works without a plan.
 #[tauri::command]
 #[specta::specta]
-pub async fn rhcloud_open_exchange(app_handle: AppHandle) -> CmdResult {
-    channel::open(&app_handle).await.stringify_err()
+pub async fn rhcloud_open_exchange(app_handle: AppHandle, id: String) -> CmdResult {
+    channel::open(&app_handle, &id).await.stringify_err()
 }

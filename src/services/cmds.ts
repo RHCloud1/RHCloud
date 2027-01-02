@@ -525,6 +525,6 @@ export async function rhcloudInstallUpdate(
   return commands.rhcloudInstallUpdate(updatePackage, channel)
 }
 
-export async function rhcloudOpenExchange() {
-  return commands.rhcloudOpenExchange()
+export async function rhcloudOpenExchange(id: string) {
+  return commands.rhcloudOpenExchange(id)
 }

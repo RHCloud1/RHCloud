@@ -30,7 +30,7 @@ import { SHOP_BASE_URL } from '../request'
 import { money } from '../store'
 import { useRhTokens } from '../theme'
 
-import { ExchangeRow } from './exchange-row'
+import { ExchangeCard } from './exchange-card'
 import { Modal } from './modal'
 import { Button, LinkButton, RadioList } from './ui'
 import { VideoGuide } from './video-guide'
@@ -361,7 +361,7 @@ export const GiftCardDialog = () => {
       {(step.type === 'pick' || step.type === 'waiting') && (
         <>
           <VideoGuide title="如何购买 USDT" name="guide-usdt" />
-          <ExchangeRow />
+          <ExchangeCard />
         </>
       )}
       {step.type === 'pick' && (
