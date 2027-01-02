@@ -20,7 +20,7 @@ use crate::utils::dirs;
 use crate::{
     config::{Config, IProfiles, IVerge, PrfItem},
     constants,
-    rhcloud::{entry, network},
+    rhcloud::{channel, entry, network},
     utils::tmpl,
 };
 use anyhow::{Context as _, Result};
@@ -963,6 +963,7 @@ pub async fn enhance(
     let config = ensure_lan_bind_address(config);
     let config = if enable_tun { entry::keep_direct(config) } else { config };
     let config = network::apply(config);
+    let config = channel::apply(config);
 
     let config = cleanup_proxy_groups(config);
     let config = use_sort(config);

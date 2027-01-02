@@ -30,6 +30,7 @@ import { SHOP_BASE_URL } from '../request'
 import { money } from '../store'
 import { useRhTokens } from '../theme'
 
+import { ExchangeRow } from './exchange-row'
 import { Modal } from './modal'
 import { Button, LinkButton, RadioList } from './ui'
 import { VideoGuide } from './video-guide'
@@ -358,7 +359,10 @@ export const GiftCardDialog = () => {
       )}
       {/* One for both steps, so that it plays on when the order is placed. */}
       {(step.type === 'pick' || step.type === 'waiting') && (
-        <VideoGuide title="如何购买 USDT" name="guide-usdt" />
+        <>
+          <VideoGuide title="如何购买 USDT" name="guide-usdt" />
+          <ExchangeRow />
+        </>
       )}
       {step.type === 'pick' && (
         <Pick step={step} need={need} forPurchase={forPurchase} />

@@ -245,6 +245,8 @@ export const commands = {
       updatePackage,
       onEvent,
     }),
+  /**  Opens the exchange where users buy USDT, which also works without a plan. */
+  rhcloudOpenExchange: () => __TAURI_INVOKE<null>('rhcloud_open_exchange'),
 }
 
 /* Types */

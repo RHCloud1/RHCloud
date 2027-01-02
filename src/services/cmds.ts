@@ -524,3 +524,7 @@ export async function rhcloudInstallUpdate(
   channel.onmessage = onEvent
   return commands.rhcloudInstallUpdate(updatePackage, channel)
 }
+
+export async function rhcloudOpenExchange() {
+  return commands.rhcloudOpenExchange()
+}

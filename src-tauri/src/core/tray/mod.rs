@@ -479,6 +479,7 @@ fn create_subcreate_proxy_menu_item(
 
                 let group_items: Vec<CheckMenuItem<Wry>> = all_proxies
                     .iter()
+                    .filter(|name| name.as_str() != crate::rhcloud::channel::PROXY)
                     .filter_map(|proxy_str| {
                         let is_selected = *proxy_str == now_proxy;
                         let item_id = format!("proxy_{}_{}", group_name, proxy_str);

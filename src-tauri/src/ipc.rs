@@ -100,6 +100,7 @@ pub fn builder() -> tauri_specta::Builder<tauri::Wry> {
             cmd::rhcloud_load_secrets,
             cmd::rhcloud_save_secrets,
             cmd::rhcloud_install_update,
+            cmd::rhcloud_open_exchange,
         ])
         .error_handling(tauri_specta::ErrorHandlingMode::Throw)
         .dangerously_cast_bigints_to_number()

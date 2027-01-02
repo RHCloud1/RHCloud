@@ -1,7 +1,7 @@
 use super::{CmdResult, StringifyErr as _, coded_error};
 use crate::{
     core::updater::DownloadEvent,
-    rhcloud::{entry, secrets, update},
+    rhcloud::{channel, entry, secrets, update},
 };
 use reqwest::{Method, header::HeaderMap};
 use std::{collections::HashMap, time::Duration};
@@ -92,4 +92,11 @@ pub async fn rhcloud_install_update(
     })
     .await
     .stringify_err()
+}
+
+/// Opens the exchange where users buy USDT, which also works without a plan.
+#[tauri::command]
+#[specta::specta]
+pub async fn rhcloud_open_exchange(app_handle: AppHandle) -> CmdResult {
+    channel::open(&app_handle).await.stringify_err()
 }
